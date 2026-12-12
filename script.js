@@ -144,31 +144,97 @@ document.addEventListener("DOMContentLoaded", async () => {
 // =========================================================
 // SISTEM KAMERA MIRRORLESS / APS-C (3:2)
 // =========================================================
+function getCameraEnvironmentError() {
+  const isLocalhost = ["localhost", "127.0.0.1", "::1", "[::1]"].includes(
+    window.location.hostname,
+  );
+
+  if (window.location.protocol === "file:") {
+    return "Safari tidak dapat mengakses kamera dari file://. Buka aplikasi melalui HTTPS. Jika server berjalan di komputer lain, HTTPS tetap diperlukan; localhost hanya berlaku pada iPad itu sendiri.";
+  }
+  if (window.location.protocol !== "https:" && !isLocalhost) {
+    return "Safari memerlukan HTTPS untuk mengakses kamera. Alamat HTTP melalui jaringan lokal tidak diizinkan.";
+  }
+  if (
+    !navigator.mediaDevices ||
+    typeof navigator.mediaDevices.getUserMedia !== "function"
+  ) {
+    return "Browser ini tidak menyediakan akses kamera. Buka aplikasi melalui HTTPS di Safari versi terbaru.";
+  }
+  return "";
+}
+
+function getCameraErrorMessage(error) {
+  if (error?.name === "CameraEnvironmentError") return error.message;
+
+  switch (error?.name) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+      return "Izin kamera ditolak. Izinkan akses kamera untuk situs ini di Safari dan Setelan iPad, lalu tekan Muat Ulang Kamera.";
+    case "NotFoundError":
+    case "DevicesNotFoundError":
+      return "Safari tidak menemukan input video. Kamera harus terdeteksi oleh iPad sebagai UVC/USB webcam. Jika memakai HDMI, gunakan kartu capture USB UVC; kabel USB atau Wi-Fi saja belum tentu menyediakan video untuk browser.";
+    case "NotReadableError":
+    case "TrackStartError":
+      return "Kamera terdeteksi tetapi tidak dapat dibuka. Tutup aplikasi lain yang memakai kamera, lalu periksa sambungan dan daya adaptor USB.";
+    case "OverconstrainedError":
+      return "Pengaturan kamera yang dipilih tidak tersedia. Tekan Muat Ulang Kamera dan pilih perangkat yang terdeteksi.";
+    case "SecurityError":
+      return "Akses kamera diblokir oleh keamanan browser. Buka aplikasi melalui HTTPS dan izinkan kamera untuk situs tersebut.";
+    case "AbortError":
+      return "Safari menghentikan proses membuka kamera. Periksa kembali sambungan kamera, lalu tekan Muat Ulang Kamera.";
+    default:
+      return `Safari gagal membuka kamera${error?.name ? ` (${error.name})` : ""}. Pastikan kamera tidak sedang dipakai aplikasi lain, lalu coba muat ulang.`;
+  }
+}
+
+function showCameraError(error) {
+  console.warn("Kamera tidak dapat dibuka:", error);
+  cameraStatusText.textContent = getCameraErrorMessage(error);
+  cameraPlaceholder.classList.remove("hidden");
+}
+
 async function initCameraSystem() {
   try {
-    // Minta resolusi tinggi (Full HD / 4K jika HDMI Capture Card mendukung)
+    const environmentError = getCameraEnvironmentError();
+    if (environmentError) {
+      const error = new Error(environmentError);
+      error.name = "CameraEnvironmentError";
+      throw error;
+    }
+
+    if (state.stream) {
+      state.stream.getTracks().forEach((track) => track.stop());
+      state.stream = null;
+    }
+    btnCloseCamera.disabled = true;
+
+    const preferredDeviceId = cameraSelect.value;
     const initialStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        width: { ideal: 1920 },
-        height: { ideal: 1280 },
-      },
+      video: true,
       audio: false,
     });
     initialStream.getTracks().forEach((t) => t.stop());
 
-    await populateCameraList();
-    if (cameraSelect.options.length > 0 && cameraSelect.value) {
-      await startCamera(cameraSelect.value);
+    const videoDevices = await populateCameraList();
+    if (videoDevices.length === 0) {
+      showCameraError({ name: "NotFoundError" });
+      return;
     }
+
+    const selectedDevice = videoDevices.find(
+      (device) => device.deviceId === preferredDeviceId,
+    );
+    const deviceId = selectedDevice?.deviceId || videoDevices[0].deviceId;
+    cameraSelect.value = deviceId;
+    await startCamera(deviceId);
   } catch (err) {
-    console.warn("Kamera tidak tersedia atau izin ditolak:", err);
-    cameraStatusText.textContent =
-      "Kamera tidak terdeteksi / izin diblokir. Pastikan kamera Mirrorless (USB Webcam / HDMI Capture) terhubung.";
-    cameraPlaceholder.classList.remove("hidden");
+    showCameraError(err);
   }
 }
 
 async function populateCameraList() {
+  const selectedDeviceId = cameraSelect.value;
   const devices = await navigator.mediaDevices.enumerateDevices();
   const videoDevices = devices.filter((d) => d.kind === "videoinput");
   cameraSelect.innerHTML = "";
@@ -178,7 +244,7 @@ async function populateCameraList() {
     opt.value = "";
     opt.textContent = "Tidak ada kamera terdeteksi";
     cameraSelect.appendChild(opt);
-    return;
+    return videoDevices;
   }
 
   videoDevices.forEach((device, idx) => {
@@ -187,6 +253,11 @@ async function populateCameraList() {
     opt.textContent = device.label || `Kamera Studio #${idx + 1}`;
     cameraSelect.appendChild(opt);
   });
+
+  if (videoDevices.some((device) => device.deviceId === selectedDeviceId)) {
+    cameraSelect.value = selectedDeviceId;
+  }
+  return videoDevices;
 }
 
 async function startCamera(deviceId) {
@@ -198,6 +269,13 @@ async function startCamera(deviceId) {
   btnCloseCamera.disabled = true;
 
   try {
+    const environmentError = getCameraEnvironmentError();
+    if (environmentError) {
+      const error = new Error(environmentError);
+      error.name = "CameraEnvironmentError";
+      throw error;
+    }
+
     const constraints = {
       video: {
         deviceId: deviceId ? { exact: deviceId } : undefined,
@@ -208,6 +286,7 @@ async function startCamera(deviceId) {
     };
     state.stream = await navigator.mediaDevices.getUserMedia(constraints);
     videoFeed.srcObject = state.stream;
+    await videoFeed.play();
     videoFeed.classList.remove("hidden");
     simCanvas.classList.add("hidden");
     cameraPlaceholder.classList.add("hidden");
@@ -215,9 +294,10 @@ async function startCamera(deviceId) {
     chkSimMode.checked = false;
     btnCloseCamera.disabled = false;
   } catch (err) {
+    state.stream?.getTracks().forEach((track) => track.stop());
     state.stream = null;
-    cameraStatusText.textContent = "Gagal membuka input kamera terpilih.";
-    cameraPlaceholder.classList.remove("hidden");
+    videoFeed.srcObject = null;
+    showCameraError(err);
   }
 }
 
