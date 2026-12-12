@@ -527,48 +527,70 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
-.camera-column:fullscreen {
+.camera-column.fullscreen-active {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(190px, 25vw, 280px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(10px, 1.5vw, 20px);
   width: 100vw;
   height: 100vh;
   max-height: 100vh;
   overflow: hidden;
   border-radius: 0;
-  padding: clamp(12px, 2vw, 28px);
+  padding: clamp(10px, 1.5vw, 20px);
   background: linear-gradient(145deg, #fffef9, #eaf5ef);
 }
 
-.camera-column:fullscreen .camera-section {
-  flex: 1 1 auto;
+.camera-column.fullscreen-active .camera-section {
+  min-width: 0;
   min-height: 0;
-  overflow: auto;
-  padding: clamp(10px, 1.5vw, 20px);
+  overflow: hidden;
+  padding: clamp(10px, 1.2vw, 16px);
   gap: clamp(8px, 1.2vh, 14px);
 }
 
-.camera-column:fullscreen .viewport-wrapper {
+.camera-column.fullscreen-active .viewport-wrapper {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
 }
 
-.camera-column:fullscreen .viewport-3-2 {
-  width: min(100%, 75vh);
-  max-width: 75vh;
+.camera-column.fullscreen-active .viewport-3-2 {
+  width: min(100%, 150vh);
+  max-width: none;
 }
 
-.camera-column:fullscreen .photo-results-panel {
-  flex: 0 0 auto;
-  max-height: 27vh;
+.camera-column.fullscreen-active .photo-results-panel {
+  min-width: 0;
+  max-height: 100%;
   overflow: auto;
-  padding: 10px 14px;
+  padding: clamp(10px, 1.2vw, 16px);
 }
 
-.camera-column:fullscreen .photo-results-panel h2 {
-  margin-bottom: 8px;
+.camera-column.fullscreen-active .photo-results-panel h2 {
+  font-size: clamp(0.9rem, 1.2vw, 1.1rem);
+  line-height: 1.35;
 }
 
-.camera-column:fullscreen .slots-grid {
-  max-height: 18vh;
-  overflow-y: auto;
+.camera-column.fullscreen-active .slots-grid {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  max-height: none;
+  overflow: visible;
+}
+
+@media (orientation: portrait) {
+  .camera-column.fullscreen-active {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .camera-column.fullscreen-active .photo-results-panel {
+    max-height: 22vh;
+  }
+
+  .camera-column.fullscreen-active .slots-grid {
+    grid-template-columns: repeat(auto-fill, var(--photo-tile-width));
+  }
 }
 
 .fullscreen-status {

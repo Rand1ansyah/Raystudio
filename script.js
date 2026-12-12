@@ -1363,6 +1363,7 @@ function bindEvents() {
 
   document.addEventListener("fullscreenchange", () => {
     const isFullscreen = document.fullscreenElement === cameraColumn;
+    cameraColumn.classList.toggle("fullscreen-active", isFullscreen);
     btnFullscreenCamera.setAttribute("aria-pressed", String(isFullscreen));
     btnFullscreenCamera.textContent = isFullscreen
       ? "⤢ Keluar Layar Penuh"
