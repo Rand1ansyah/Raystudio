@@ -1,0 +1,1590 @@
+// =========================================================
+// RAYSTUDIO PHOTOBOOTH — MIRRORLESS / APS-C (3:2) ENGINE
+// =========================================================
+
+const STORAGE_KEY_THEMES = "raystudio_photobooth_themes_v1";
+const DRIVE_CLIENT_ID_STORAGE_KEY = "raystudio_photobooth_drive_client_id_v1";
+const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+// Tema Bawaan Studio
+const DEFAULT_THEMES = [
+  {
+    id: "classic-white",
+    name: "Raystudio Classic White",
+    bgColor: "#ffffff",
+    textColor: "#0f172a",
+    accentColor: "#d97706",
+    borderStyle: "clean",
+    logoDataUrl: null,
+    overlayDataUrl: null,
+    builtin: true,
+  },
+  {
+    id: "dark-elegance",
+    name: "Dark Elegance Pro",
+    bgColor: "#0f172a",
+    textColor: "#f8fafc",
+    accentColor: "#f59e0b",
+    borderStyle: "double",
+    logoDataUrl: null,
+    overlayDataUrl: null,
+    builtin: true,
+  },
+  {
+    id: "warm-cream",
+    name: "Minimalist Warm Cream",
+    bgColor: "#fdf8f0",
+    textColor: "#44403c",
+    accentColor: "#b45309",
+    borderStyle: "polaroid",
+    logoDataUrl: null,
+    overlayDataUrl: null,
+    builtin: true,
+  },
+  {
+    id: "retro-kodak",
+    name: "Retro Kodak Film",
+    bgColor: "#18181b",
+    textColor: "#fbbf24",
+    accentColor: "#ef4444",
+    borderStyle: "film",
+    logoDataUrl: null,
+    overlayDataUrl: null,
+    builtin: true,
+  },
+];
+
+// State Aplikasi
+const state = {
+  stream: null,
+  simulationMode: false,
+  simAnimId: null,
+  photoCount: 3,
+  layout: "strip", // 'strip' atau 'grid'
+  timerSeconds: 3,
+  caption: "RAYSTUDIO • 2026",
+  photos: [], // array dataURL 3:2 sesuai jumlah slot
+  targetSlotIndex: 0,
+  isCapturingSequence: false,
+  themes: [],
+  selectedThemeId: "classic-white",
+  backgroundColor: "#ffffff",
+  fontColor: "#0f172a",
+  backgroundPattern: "none",
+  stickers: [],
+};
+
+// Elemen DOM
+const videoFeed = document.getElementById("videoFeed");
+const simCanvas = document.getElementById("simCanvas");
+const cameraColumn = document.getElementById("cameraColumn");
+const btnFullscreenCamera = document.getElementById("btnFullscreenCamera");
+const cameraFullscreenStatus = document.getElementById(
+  "cameraFullscreenStatus",
+);
+const cameraSelect = document.getElementById("cameraSelect");
+const btnCloseCamera = document.getElementById("btnCloseCamera");
+const cameraPlaceholder = document.getElementById("cameraPlaceholder");
+const cameraStatusText = document.getElementById("cameraStatusText");
+const chkMirror = document.getElementById("chkMirror");
+const chkGrid = document.getElementById("chkGrid");
+const chkSimMode = document.getElementById("chkSimMode");
+const gridOverlay = document.getElementById("gridOverlay");
+const countdownOverlay = document.getElementById("countdownOverlay");
+const countdownNumber = document.getElementById("countdownNumber");
+const flashOverlay = document.getElementById("flashOverlay");
+
+const inputPhotoCount = document.getElementById("inputPhotoCount");
+const selectLayout = document.getElementById("selectLayout");
+const inputTimer = document.getElementById("inputTimer");
+const inputCaption = document.getElementById("inputCaption");
+const slotsContainer = document.getElementById("slotsContainer");
+const progressText = document.getElementById("progressText");
+const progressFill = document.getElementById("progressFill");
+const btnOpenPreview = document.getElementById("btnOpenPreview");
+const finalOutputCanvas = document.getElementById("finalOutputCanvas");
+const backgroundColorInput = document.getElementById("backgroundColorInput");
+const fontColorInput = document.getElementById("fontColorInput");
+const backgroundPatternSelect = document.getElementById(
+  "backgroundPatternSelect",
+);
+const driveClientIdInput = document.getElementById("driveClientId");
+const btnConnectDrive = document.getElementById("btnConnectDrive");
+const btnSaveToDrive = document.getElementById("btnSaveToDrive");
+const driveSyncStatus = document.getElementById("driveSyncStatus");
+let previewRenderTimer = null;
+let previewRenderPromise = Promise.resolve();
+let driveAccessToken = null;
+let driveAccessTokenExpiresAt = 0;
+let driveConnectedClientId = "";
+let googleIdentityServicesPromise = null;
+
+// =========================================================
+// INISIALISASI
+// =========================================================
+document.addEventListener("DOMContentLoaded", async () => {
+  loadThemes();
+  state.backgroundColor = getActiveTheme().bgColor;
+  backgroundColorInput.value = state.backgroundColor;
+  state.fontColor = getActiveTheme().textColor;
+  fontColorInput.value = state.fontColor;
+  driveClientIdInput.value =
+    localStorage.getItem(DRIVE_CLIENT_ID_STORAGE_KEY) || "";
+  renderThemeSelector();
+  renderSavedThemesList();
+  setPhotoCount(3, "strip");
+  bindEvents();
+  document.getElementById("btnEnterApp").addEventListener("click", async () => {
+    document.getElementById("welcomeScreen").classList.add("hidden");
+    document.body.classList.remove("welcome-active");
+    await initCameraSystem();
+  });
+});
+
+// =========================================================
+// SISTEM KAMERA MIRRORLESS / APS-C (3:2)
+// =========================================================
+async function initCameraSystem() {
+  try {
+    // Minta resolusi tinggi (Full HD / 4K jika HDMI Capture Card mendukung)
+    const initialStream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        width: { ideal: 1920 },
+        height: { ideal: 1280 },
+      },
+      audio: false,
+    });
+    initialStream.getTracks().forEach((t) => t.stop());
+
+    await populateCameraList();
+    if (cameraSelect.options.length > 0 && cameraSelect.value) {
+      await startCamera(cameraSelect.value);
+    }
+  } catch (err) {
+    console.warn("Kamera tidak tersedia atau izin ditolak:", err);
+    cameraStatusText.textContent =
+      "Kamera tidak terdeteksi / izin diblokir. Pastikan kamera Mirrorless (USB Webcam / HDMI Capture) terhubung.";
+    cameraPlaceholder.classList.remove("hidden");
+  }
+}
+
+async function populateCameraList() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const videoDevices = devices.filter((d) => d.kind === "videoinput");
+  cameraSelect.innerHTML = "";
+
+  if (videoDevices.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "Tidak ada kamera terdeteksi";
+    cameraSelect.appendChild(opt);
+    return;
+  }
+
+  videoDevices.forEach((device, idx) => {
+    const opt = document.createElement("option");
+    opt.value = device.deviceId;
+    opt.textContent = device.label || `Kamera Studio #${idx + 1}`;
+    cameraSelect.appendChild(opt);
+  });
+}
+
+async function startCamera(deviceId) {
+  stopSimulation();
+  if (state.stream) {
+    state.stream.getTracks().forEach((track) => track.stop());
+    state.stream = null;
+  }
+  btnCloseCamera.disabled = true;
+
+  try {
+    const constraints = {
+      video: {
+        deviceId: deviceId ? { exact: deviceId } : undefined,
+        width: { ideal: 1920 },
+        height: { ideal: 1280 },
+      },
+      audio: false,
+    };
+    state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+    videoFeed.srcObject = state.stream;
+    videoFeed.classList.remove("hidden");
+    simCanvas.classList.add("hidden");
+    cameraPlaceholder.classList.add("hidden");
+    state.simulationMode = false;
+    chkSimMode.checked = false;
+    btnCloseCamera.disabled = false;
+  } catch (err) {
+    state.stream = null;
+    cameraStatusText.textContent = "Gagal membuka input kamera terpilih.";
+    cameraPlaceholder.classList.remove("hidden");
+  }
+}
+
+// Mode Simulasi Studio (untuk uji coba tanpa kamera fisik)
+function startSimulation() {
+  if (state.stream) {
+    state.stream.getTracks().forEach((t) => t.stop());
+    state.stream = null;
+  }
+  state.simulationMode = true;
+  chkSimMode.checked = true;
+  btnCloseCamera.disabled = false;
+  videoFeed.classList.add("hidden");
+  cameraPlaceholder.classList.add("hidden");
+  simCanvas.classList.remove("hidden");
+
+  simCanvas.width = 1200;
+  simCanvas.height = 800; // Rasio persis 3:2
+  const ctx = simCanvas.getContext("2d");
+
+  let frame = 0;
+  function drawSim() {
+    frame++;
+    const grad = ctx.createLinearGradient(0, 0, 1200, 800);
+    grad.addColorStop(0, "#1e293b");
+    grad.addColorStop(1, "#0f172a");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1200, 800);
+
+    // Lingkaran cahaya studio bergerak
+    const x = 600 + Math.cos(frame * 0.03) * 180;
+    const y = 400 + Math.sin(frame * 0.04) * 90;
+    const glow = ctx.createRadialGradient(x, y, 20, x, y, 260);
+    glow.addColorStop(0, "rgba(245, 158, 11, 0.55)");
+    glow.addColorStop(1, "rgba(245, 158, 11, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 1200, 800);
+
+    // Siluet subjek uji
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.arc(600, 320, 95, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(600, 620, 190, 180, 0, Math.PI, 0);
+    ctx.fill();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 28px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("RAYSTUDIO APS-C SIMULATOR (1200×800 • 3:2)", 600, 740);
+
+    state.simAnimId = requestAnimationFrame(drawSim);
+  }
+  drawSim();
+}
+
+function stopSimulation() {
+  if (state.simAnimId) {
+    cancelAnimationFrame(state.simAnimId);
+    state.simAnimId = null;
+  }
+  state.simulationMode = false;
+}
+
+function stopCamera() {
+  stopSimulation();
+  if (state.stream) {
+    state.stream.getTracks().forEach((track) => track.stop());
+    state.stream = null;
+  }
+
+  videoFeed.pause();
+  videoFeed.srcObject = null;
+  videoFeed.classList.add("hidden");
+  simCanvas.classList.add("hidden");
+  chkSimMode.checked = false;
+  cameraStatusText.textContent =
+    "Kamera ditutup. Tekan Muat Ulang Kamera untuk menyambungkan kembali.";
+  cameraPlaceholder.classList.remove("hidden");
+  btnCloseCamera.disabled = true;
+}
+
+// =========================================================
+// PENGATURAN SLOT & PROSES PEMOTRETAN (AUTO CROP 3:2)
+// =========================================================
+function setPhotoCount(count, forcedLayout = null) {
+  const validCount = Math.max(1, Math.min(8, parseInt(count, 10) || 3));
+  state.photoCount = validCount;
+  inputPhotoCount.value = validCount;
+
+  if (forcedLayout) {
+    state.layout = forcedLayout;
+    selectLayout.value = forcedLayout;
+  }
+
+  // Sesuaikan panjang array foto
+  const newPhotos = new Array(validCount).fill(null);
+  for (let i = 0; i < Math.min(state.photos.length, validCount); i++) {
+    newPhotos[i] = state.photos[i];
+  }
+  state.photos = newPhotos;
+
+  // Tentukan slot target kosong pertama
+  const nextEmpty = state.photos.findIndex((p) => p === null);
+  state.targetSlotIndex = nextEmpty === -1 ? 0 : nextEmpty;
+
+  // Update tombol preset aktif
+  document.querySelectorAll(".preset-btn").forEach((btn) => {
+    const btnCount = parseInt(btn.dataset.count, 10);
+    const btnLayout = btn.dataset.layout;
+    btn.classList.toggle(
+      "active",
+      btnCount === validCount && btnLayout === state.layout,
+    );
+  });
+
+  renderSlots();
+  updateProgressUI();
+}
+
+function renderSlots() {
+  slotsContainer.innerHTML = "";
+  for (let i = 0; i < state.photoCount; i++) {
+    const slotDiv = document.createElement("div");
+    slotDiv.className = "slot-item";
+    if (state.photos[i]) slotDiv.classList.add("filled");
+    if (i === state.targetSlotIndex) slotDiv.classList.add("active-target");
+
+    if (state.photos[i]) {
+      const img = document.createElement("img");
+      img.src = state.photos[i];
+      img.alt = `Foto ${i + 1}`;
+      slotDiv.appendChild(img);
+
+      const badge = document.createElement("span");
+      badge.className = "slot-retake-badge";
+      badge.textContent = `#${i + 1} Retake`;
+      slotDiv.appendChild(badge);
+    } else {
+      const lbl = document.createElement("span");
+      lbl.className = "slot-label";
+      lbl.textContent = `Slot #${i + 1}`;
+      slotDiv.appendChild(lbl);
+    }
+
+    slotDiv.addEventListener("click", () => {
+      if (state.isCapturingSequence) return;
+      state.targetSlotIndex = i;
+      renderSlots();
+    });
+
+    slotsContainer.appendChild(slotDiv);
+  }
+}
+
+function updateProgressUI() {
+  const filledCount = state.photos.filter(Boolean).length;
+  progressText.textContent = `Terisi: ${filledCount} / ${state.photoCount} foto (Target: Slot #${state.targetSlotIndex + 1})`;
+  const pct = (filledCount / state.photoCount) * 100;
+  progressFill.style.width = `${pct}%`;
+  btnOpenPreview.disabled = filledCount === 0;
+}
+
+// Menangkap frame kamera dan melakukan center-crop presisi 3:2
+function captureFrame3to2() {
+  const outputW = 1500; // Resolusi cetak tajam 3:2
+  const outputH = 1000;
+  const canvas = document.createElement("canvas");
+  canvas.width = outputW;
+  canvas.height = outputH;
+  const ctx = canvas.getContext("2d");
+
+  // Efek flash layar
+  flashOverlay.classList.add("active");
+  setTimeout(() => flashOverlay.classList.remove("active"), 180);
+
+  if (state.simulationMode) {
+    ctx.drawImage(simCanvas, 0, 0, outputW, outputH);
+    return canvas.toDataURL("image/jpeg", 0.95);
+  }
+
+  const vw = videoFeed.videoWidth || 1500;
+  const vh = videoFeed.videoHeight || 1000;
+  const targetRatio = 3 / 2;
+  const sourceRatio = vw / vh;
+
+  let sx = 0,
+    sy = 0,
+    sWidth = vw,
+    sHeight = vh;
+
+  if (sourceRatio > targetRatio) {
+    // Input lebih lebar dari 3:2 (misal 16:9), potong kiri & kanan
+    sWidth = vh * targetRatio;
+    sx = (vw - sWidth) / 2;
+  } else if (sourceRatio < targetRatio) {
+    // Input lebih tinggi dari 3:2 (misal 4:3), potong atas & bawah
+    sHeight = vw / targetRatio;
+    sy = (vh - sHeight) / 2;
+  }
+
+  ctx.save();
+  if (chkMirror.checked) {
+    ctx.translate(outputW, 0);
+    ctx.scale(-1, 1);
+  }
+  ctx.drawImage(videoFeed, sx, sy, sWidth, sHeight, 0, 0, outputW, outputH);
+  ctx.restore();
+
+  return canvas.toDataURL("image/jpeg", 0.95);
+}
+
+function runCountdown(seconds) {
+  return new Promise((resolve) => {
+    let remaining = seconds;
+    countdownNumber.textContent = remaining;
+    countdownOverlay.classList.remove("hidden");
+
+    const interval = setInterval(() => {
+      remaining--;
+      if (remaining > 0) {
+        countdownNumber.textContent = remaining;
+      } else {
+        clearInterval(interval);
+        countdownOverlay.classList.add("hidden");
+        resolve();
+      }
+    }, 1000);
+  });
+}
+
+async function captureSingleSlot() {
+  if (state.isCapturingSequence) return;
+  state.isCapturingSequence = true;
+
+  const timer = Math.max(1, parseInt(inputTimer.value, 10) || 3);
+  await runCountdown(timer);
+
+  const dataUrl = captureFrame3to2();
+  state.photos[state.targetSlotIndex] = dataUrl;
+
+  // Pindah ke slot kosong berikutnya jika ada
+  const nextEmpty = state.photos.findIndex((p) => p === null);
+  if (nextEmpty !== -1) {
+    state.targetSlotIndex = nextEmpty;
+  }
+
+  renderSlots();
+  updateProgressUI();
+  state.isCapturingSequence = false;
+
+  // Jika semua slot sudah penuh, otomatis buka pratinjau
+  if (state.photos.every(Boolean)) {
+    openPreviewModal();
+  }
+}
+
+async function startAutoSession() {
+  if (state.isCapturingSequence) return;
+  state.isCapturingSequence = true;
+
+  const timer = Math.max(1, parseInt(inputTimer.value, 10) || 3);
+
+  // Mulai dari slot kosong pertama, atau ulang dari awal jika semua sudah terisi
+  let startIndex = state.photos.findIndex((p) => p === null);
+  if (startIndex === -1) {
+    state.photos = new Array(state.photoCount).fill(null);
+    startIndex = 0;
+  }
+
+  for (let i = startIndex; i < state.photoCount; i++) {
+    state.targetSlotIndex = i;
+    renderSlots();
+    updateProgressUI();
+
+    await runCountdown(timer);
+    state.photos[i] = captureFrame3to2();
+    renderSlots();
+    updateProgressUI();
+
+    // Jeda singkat antar foto
+    if (i < state.photoCount - 1) {
+      await new Promise((r) => setTimeout(r, 700));
+    }
+  }
+
+  state.isCapturingSequence = false;
+  openPreviewModal();
+}
+
+// =========================================================
+// MANAJEMEN TEMA MANUAL (LOCALSTORAGE + IMPORT/EXPORT)
+// =========================================================
+function loadThemes() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_THEMES);
+    const customThemes = raw ? JSON.parse(raw) : [];
+    state.themes = [...DEFAULT_THEMES, ...customThemes];
+  } catch {
+    state.themes = [...DEFAULT_THEMES];
+  }
+}
+
+function saveCustomThemes() {
+  const customOnly = state.themes.filter((t) => !t.builtin);
+  localStorage.setItem(STORAGE_KEY_THEMES, JSON.stringify(customOnly));
+}
+
+function getActiveTheme() {
+  return (
+    state.themes.find((t) => t.id === state.selectedThemeId) || state.themes[0]
+  );
+}
+
+function renderThemeSelector() {
+  const grid = document.getElementById("themeSelectorGrid");
+  grid.innerHTML = "";
+
+  state.themes.forEach((theme) => {
+    const borderStyle = ["clean", "double", "film", "polaroid"].includes(
+      theme.borderStyle,
+    )
+      ? theme.borderStyle
+      : "clean";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "theme-card";
+    const isActive = theme.id === state.selectedThemeId;
+    btn.setAttribute("aria-pressed", String(isActive));
+    if (isActive) btn.classList.add("active");
+
+    const preview = document.createElement("div");
+    preview.className = "theme-preview";
+    preview.setAttribute("aria-hidden", "true");
+
+    const print = document.createElement("div");
+    print.className = `theme-preview-print ${borderStyle}`;
+    print.style.setProperty("--preview-bg", theme.bgColor);
+    print.style.setProperty("--preview-text", theme.textColor);
+    print.style.setProperty("--preview-accent", theme.accentColor);
+
+    const brand = document.createElement("div");
+    brand.className = "theme-preview-brand";
+    if (theme.logoDataUrl) {
+      const logo = document.createElement("img");
+      logo.src = theme.logoDataUrl;
+      logo.alt = "";
+      brand.appendChild(logo);
+    } else {
+      brand.textContent = "RAYSTUDIO";
+    }
+
+    const photos = document.createElement("div");
+    photos.className = "theme-preview-photos";
+    for (let i = 0; i < 3; i++) {
+      const photo = document.createElement("span");
+      photo.className = "theme-preview-photo";
+      photos.appendChild(photo);
+    }
+
+    const footer = document.createElement("span");
+    footer.className = "theme-preview-footer";
+    footer.textContent = "YOUR MOMENT • 2026";
+
+    print.append(brand, photos, footer);
+    if (theme.overlayDataUrl) {
+      const overlay = document.createElement("img");
+      overlay.className = "theme-preview-overlay";
+      overlay.src = theme.overlayDataUrl;
+      overlay.alt = "";
+      print.appendChild(overlay);
+    }
+    preview.appendChild(print);
+
+    const info = document.createElement("div");
+    info.className = "theme-card-info";
+    const name = document.createElement("strong");
+    name.textContent = theme.name;
+    const style = document.createElement("span");
+    style.textContent = borderStyle.toUpperCase();
+    info.append(name, style);
+
+    btn.appendChild(preview);
+    btn.appendChild(info);
+
+    btn.addEventListener("click", () => {
+      state.selectedThemeId = theme.id;
+      state.backgroundColor = theme.bgColor;
+      backgroundColorInput.value = theme.bgColor;
+      state.fontColor = theme.textColor;
+      fontColorInput.value = theme.textColor;
+      syncDecorationColorSwatches();
+      renderThemeSelector();
+    });
+
+    grid.appendChild(btn);
+  });
+}
+
+function renderSavedThemesList() {
+  const list = document.getElementById("savedThemesList");
+  list.innerHTML = "";
+
+  state.themes.forEach((theme) => {
+    const row = document.createElement("div");
+    row.className = "saved-theme-row";
+
+    const meta = document.createElement("div");
+    meta.className = "saved-theme-meta";
+    meta.innerHTML = `
+      <span class="theme-swatch" style="background:${theme.bgColor}; border-color:${theme.accentColor}"></span>
+      <div>
+        <strong>${escapeHtml(theme.name)}</strong>
+        <div style="font-size:0.72rem;color:#94a3b8">${theme.builtin ? "Bawaan Studio" : "Tema Kustom"}</div>
+      </div>
+    `;
+
+    row.appendChild(meta);
+
+    if (!theme.builtin) {
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-danger";
+      delBtn.style.padding = "5px 9px";
+      delBtn.textContent = "Hapus";
+      delBtn.addEventListener("click", () => {
+        if (
+          !window.confirm(
+            `Hapus tema "${theme.name}"? Tindakan ini tidak dapat dibatalkan.`,
+          )
+        ) {
+          return;
+        }
+
+        state.themes = state.themes.filter((t) => t.id !== theme.id);
+        if (state.selectedThemeId === theme.id) {
+          state.selectedThemeId = DEFAULT_THEMES[0].id;
+        }
+        saveCustomThemes();
+        renderThemeSelector();
+        renderSavedThemesList();
+      });
+      row.appendChild(delBtn);
+    }
+
+    list.appendChild(row);
+  });
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve(null);
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    if (!src) return resolve(null);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+function syncDecorationColorSwatches() {
+  const palettes = [
+    {
+      input: backgroundColorInput,
+      selector: ".background-color-swatch",
+      dataKey: "backgroundColor",
+      valueId: "backgroundColorValue",
+    },
+    {
+      input: fontColorInput,
+      selector: ".font-color-swatch",
+      dataKey: "fontColor",
+      valueId: "fontColorValue",
+    },
+  ];
+
+  palettes.forEach(({ input, selector, dataKey, valueId }) => {
+    const color = input.value.toLowerCase();
+    document.getElementById(valueId).textContent = color.toUpperCase();
+    document.querySelectorAll(selector).forEach((swatch) => {
+      swatch.setAttribute(
+        "aria-pressed",
+        String(swatch.dataset[dataKey] === color),
+      );
+    });
+  });
+}
+
+function drawBackgroundPattern(ctx, pattern, accentColor, width, height) {
+  if (pattern === "none") return;
+
+  ctx.save();
+  ctx.globalAlpha = 0.13;
+  ctx.strokeStyle = accentColor;
+  ctx.fillStyle = accentColor;
+  ctx.lineWidth = 2;
+
+  if (pattern === "dots") {
+    for (let y = 28; y < height; y += 56) {
+      for (let x = 28; x < width; x += 56) {
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (pattern === "stripes") {
+    for (let x = -height; x < width; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + height, height);
+      ctx.stroke();
+    }
+  } else if (pattern === "grid") {
+    for (let x = 0; x <= width; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= height; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+  } else if (pattern === "confetti") {
+    let row = 0;
+    for (let y = 28; y < height; y += 88, row++) {
+      let column = 0;
+      for (let x = 28 + (row % 2) * 32; x < width; x += 80, column++) {
+        ctx.save();
+        ctx.translate(x, y);
+        if ((row + column) % 2 === 0) {
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-3, -7, 6, 14);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  } else if (pattern === "hearts") {
+    for (let y = 30; y < height; y += 84) {
+      for (let x = 30; x < width; x += 84) {
+        ctx.beginPath();
+        ctx.moveTo(x, y + 8);
+        ctx.bezierCurveTo(x - 25, y - 8, x - 25, y + 21, x, y + 36);
+        ctx.bezierCurveTo(x + 25, y + 21, x + 25, y - 8, x, y + 8);
+        ctx.fill();
+      }
+    }
+  } else if (pattern === "stars") {
+    for (let row = 0, y = 34; y < height; row++, y += 88) {
+      for (let x = 34 + (row % 2) * 40; x < width; x += 80) {
+        ctx.beginPath();
+        for (let point = 0; point < 10; point++) {
+          const radius = point % 2 === 0 ? 14 : 6;
+          const angle = (point * Math.PI) / 5 - Math.PI / 2;
+          const starX = x + Math.cos(angle) * radius;
+          const starY = y + Math.sin(angle) * radius;
+          if (point === 0) ctx.moveTo(starX, starY);
+          else ctx.lineTo(starX, starY);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  } else if (pattern === "waves") {
+    for (let y = 24; y < height; y += 52) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x < width; x += 48) {
+        ctx.quadraticCurveTo(x + 12, y - 12, x + 24, y);
+        ctx.quadraticCurveTo(x + 36, y + 12, x + 48, y);
+      }
+      ctx.stroke();
+    }
+  } else if (pattern === "checker") {
+    for (let row = 0, y = 0; y < height; row++, y += 48) {
+      for (let column = 0, x = 0; x < width; column++, x += 48) {
+        if ((row + column) % 2 === 0) ctx.fillRect(x, y, 24, 24);
+      }
+    }
+  } else if (pattern === "bubbles") {
+    for (let row = 0, y = 28; y < height; row++, y += 76) {
+      for (let x = 28 + (row % 2) * 36; x < width; x += 72) {
+        ctx.beginPath();
+        ctx.arc(x, y, 12, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x + 4, y - 4, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (pattern === "diamonds") {
+    for (let row = 0, y = 24; y < height; row++, y += 64) {
+      for (let x = 24 + (row % 2) * 32; x < width; x += 64) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillRect(-6, -6, 12, 12);
+        ctx.restore();
+      }
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawFrameStickers(
+  ctx,
+  stickers,
+  width,
+  height,
+  outerPad,
+  headerH,
+  slotH,
+  gap,
+  rows,
+) {
+  if (stickers.length === 0) return;
+
+  const sideX = outerPad / 2;
+  const positions = [
+    [sideX, outerPad / 2],
+    [width - sideX, outerPad / 2],
+    [sideX, height - outerPad / 2],
+    [width - sideX, height - outerPad / 2],
+  ];
+
+  for (let row = 0; row < rows; row++) {
+    const y = outerPad + headerH + row * (slotH + gap) + slotH / 2;
+    positions.push([sideX, y], [width - sideX, y]);
+  }
+
+  ctx.save();
+  ctx.font = '30px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.22)";
+  ctx.shadowBlur = 4;
+
+  positions.forEach(([x, y], index) => {
+    ctx.fillText(stickers[index % stickers.length], x, y);
+  });
+
+  ctx.restore();
+}
+
+// =========================================================
+// RENDERING CETAKAN AKHIR (HTML5 CANVAS RESOLUSI TINGGI)
+// =========================================================
+async function renderFinalPhotobooth() {
+  const theme = getActiveTheme();
+  const count = state.photoCount;
+  const isGrid = state.layout === "grid" && count > 1;
+  const caption = inputCaption.value.trim() || "RAYSTUDIO • 2026";
+  const fontColor = state.fontColor || theme.textColor;
+
+  // Dimensi setiap slot foto 3:2
+  const slotW = isGrid ? 720 : 900;
+  const slotH = Math.round(slotW * (2 / 3)); // Tepat 3:2
+
+  const outerPad = 56;
+  const gap = 32;
+  const headerH = 95;
+  const footerH = 110;
+
+  const cols = isGrid ? 2 : 1;
+  const rows = Math.ceil(count / cols);
+
+  const canvasW = outerPad * 2 + cols * slotW + (cols - 1) * gap;
+  const canvasH =
+    outerPad * 2 + headerH + rows * slotH + (rows - 1) * gap + footerH;
+
+  finalOutputCanvas.width = canvasW;
+  finalOutputCanvas.height = canvasH;
+  const ctx = finalOutputCanvas.getContext("2d");
+
+  // 1. Background & Pattern
+  ctx.fillStyle = state.backgroundColor || theme.bgColor;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+  drawBackgroundPattern(
+    ctx,
+    state.backgroundPattern,
+    theme.accentColor,
+    canvasW,
+    canvasH,
+  );
+
+  // 2. Ornamen Bingkai Luar
+  if (theme.borderStyle === "double") {
+    ctx.strokeStyle = theme.accentColor;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(22, 22, canvasW - 44, canvasH - 44);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(32, 32, canvasW - 64, canvasH - 64);
+  } else if (theme.borderStyle === "film") {
+    // Perforasi lubang film di sisi kiri dan kanan
+    ctx.fillStyle = "#09090b";
+    for (let y = 30; y < canvasH - 30; y += 44) {
+      ctx.fillRect(14, y, 22, 26);
+      ctx.fillRect(canvasW - 36, y, 22, 26);
+    }
+  }
+
+  // 3. Header Studio / Logo
+  const logoImg = await loadImage(theme.logoDataUrl);
+  if (logoImg) {
+    const maxLogoH = 64;
+    const ratio = logoImg.width / logoImg.height;
+    const drawW = maxLogoH * ratio;
+    ctx.drawImage(logoImg, (canvasW - drawW) / 2, outerPad, drawW, maxLogoH);
+  } else {
+    ctx.fillStyle = fontColor;
+    ctx.font = "bold 34px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("RAYSTUDIO", canvasW / 2, outerPad + 44);
+
+    ctx.fillStyle = theme.accentColor;
+    ctx.fillRect(canvasW / 2 - 45, outerPad + 60, 90, 4);
+  }
+
+  // 4. Gambar Setiap Slot Foto 3:2
+  for (let i = 0; i < count; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+
+    const x = outerPad + col * (slotW + gap);
+    const y = outerPad + headerH + row * (slotH + gap);
+
+    if (theme.borderStyle === "polaroid") {
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.22)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 10, y - 10, slotW + 20, slotH + 20);
+      ctx.restore();
+    }
+
+    const photoData = state.photos[i];
+    if (photoData) {
+      const img = await loadImage(photoData);
+      ctx.drawImage(img, x, y, slotW, slotH);
+    } else {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.fillRect(x, y, slotW, slotH);
+      ctx.fillStyle = fontColor;
+      ctx.font = "bold 26px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`SLOT #${i + 1} KOSONG`, x + slotW / 2, y + slotH / 2);
+    }
+
+    // Border tipis foto
+    ctx.strokeStyle = theme.accentColor;
+    ctx.lineWidth = theme.borderStyle === "clean" ? 2 : 4;
+    ctx.strokeRect(x, y, slotW, slotH);
+  }
+
+  // 5. Footer Caption & Tanggal
+  const footerY = canvasH - outerPad - 35;
+  ctx.fillStyle = fontColor;
+  ctx.font = "bold 28px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(caption, canvasW / 2, footerY);
+
+  const dateStr = new Date().toLocaleDateString("id-ID", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  });
+  ctx.font = "18px sans-serif";
+  ctx.globalAlpha = 0.75;
+  ctx.fillText(dateStr, canvasW / 2, footerY + 30);
+  ctx.globalAlpha = 1;
+
+  // 6. Overlay PNG Transparan Kustom (jika ada)
+  const overlayImg = await loadImage(theme.overlayDataUrl);
+  if (overlayImg) {
+    ctx.drawImage(overlayImg, 0, 0, canvasW, canvasH);
+  }
+
+  drawFrameStickers(
+    ctx,
+    state.stickers,
+    canvasW,
+    canvasH,
+    outerPad,
+    headerH,
+    slotH,
+    gap,
+    rows,
+  );
+}
+
+function schedulePreviewRender() {
+  const previewModal = document.getElementById("previewModal");
+  if (previewModal.classList.contains("hidden")) return;
+
+  window.clearTimeout(previewRenderTimer);
+  previewRenderTimer = window.setTimeout(() => {
+    previewRenderTimer = null;
+    previewRenderPromise = previewRenderPromise
+      .then(() => renderFinalPhotobooth())
+      .catch((error) => {
+        console.error("Gagal memperbarui pratinjau otomatis:", error);
+      });
+  }, 80);
+}
+
+async function openPreviewModal() {
+  window.clearTimeout(previewRenderTimer);
+  previewRenderTimer = null;
+  await previewRenderPromise;
+  await renderFinalPhotobooth();
+  document.getElementById("previewModal").classList.remove("hidden");
+}
+
+function isSupportedDriveOrigin() {
+  return (
+    window.location.protocol === "https:" ||
+    (window.location.protocol === "http:" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname))
+  );
+}
+
+function setDriveSyncStatus(message, stateName = "info") {
+  driveSyncStatus.textContent = message;
+  driveSyncStatus.dataset.state = stateName;
+}
+
+function loadGoogleIdentityServices() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  if (googleIdentityServicesPromise) return googleIdentityServicesPromise;
+
+  googleIdentityServicesPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = () => {
+      if (window.google?.accounts?.oauth2) resolve();
+      else reject(new Error("Layanan login Google tidak tersedia."));
+    };
+    script.onerror = () => {
+      script.remove();
+      reject(new Error("Tidak dapat memuat layanan login Google."));
+    };
+    document.head.appendChild(script);
+  }).catch((error) => {
+    googleIdentityServicesPromise = null;
+    throw error;
+  });
+
+  return googleIdentityServicesPromise;
+}
+
+function clearDriveConnection() {
+  driveAccessToken = null;
+  driveAccessTokenExpiresAt = 0;
+  driveConnectedClientId = "";
+  btnSaveToDrive.disabled = true;
+  btnConnectDrive.textContent = "Hubungkan Drive";
+}
+
+async function connectGoogleDrive() {
+  if (!isSupportedDriveOrigin()) {
+    setDriveSyncStatus(
+      "Drive perlu localhost/HTTPS. Jalankan python3 -m http.server 8000 di folder aplikasi, lalu buka http://localhost:8000.",
+      "error",
+    );
+    return;
+  }
+
+  const clientId = driveClientIdInput.value.trim();
+  if (!clientId) {
+    setDriveSyncStatus("Masukkan Google OAuth Client ID terlebih dahulu.", "error");
+    driveClientIdInput.focus();
+    return;
+  }
+
+  if (!window.google?.accounts?.oauth2) {
+    btnConnectDrive.disabled = true;
+    setDriveSyncStatus("Memuat layanan login Google...");
+    try {
+      await loadGoogleIdentityServices();
+      setDriveSyncStatus("Layanan Google siap. Klik Hubungkan Drive sekali lagi.");
+    } catch (error) {
+      console.error("Gagal memuat layanan login Google:", error);
+      setDriveSyncStatus(error.message, "error");
+    } finally {
+      btnConnectDrive.disabled = false;
+    }
+    return;
+  }
+
+  btnConnectDrive.disabled = true;
+  setDriveSyncStatus("Menunggu persetujuan akun Google...");
+  try {
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: clientId,
+      scope: DRIVE_FILE_SCOPE,
+      callback: (tokenResponse) => {
+        btnConnectDrive.disabled = false;
+        if (tokenResponse.error || !tokenResponse.access_token) {
+          clearDriveConnection();
+          const reason =
+            tokenResponse.error_description ||
+            tokenResponse.error ||
+            "Google tidak memberikan token akses.";
+          setDriveSyncStatus(`Koneksi Drive gagal: ${reason}`, "error");
+          return;
+        }
+
+        driveAccessToken = tokenResponse.access_token;
+        driveAccessTokenExpiresAt =
+          Date.now() + (Number(tokenResponse.expires_in) || 3600) * 1000;
+        driveConnectedClientId = clientId;
+        btnConnectDrive.textContent = "Perbarui Koneksi";
+        btnSaveToDrive.disabled = false;
+        setDriveSyncStatus("Drive terhubung. Hasil PNG siap disimpan.");
+      },
+      error_callback: (error) => {
+        btnConnectDrive.disabled = false;
+        console.error("Login Google Drive gagal:", error);
+        setDriveSyncStatus(
+          error.message || "Login Google dibatalkan atau gagal.",
+          "error",
+        );
+      },
+    });
+
+    const hasValidToken =
+      driveAccessToken && Date.now() < driveAccessTokenExpiresAt;
+    tokenClient.requestAccessToken({
+      prompt: hasValidToken ? "" : "consent",
+    });
+  } catch (error) {
+    btnConnectDrive.disabled = false;
+    console.error("Tidak dapat menghubungkan Google Drive:", error);
+    setDriveSyncStatus(error.message, "error");
+  }
+}
+
+async function savePreviewToDrive() {
+  if (!driveAccessToken || Date.now() >= driveAccessTokenExpiresAt) {
+    clearDriveConnection();
+    setDriveSyncStatus("Sesi Drive berakhir. Hubungkan kembali akun Google.", "error");
+    return;
+  }
+
+  btnSaveToDrive.disabled = true;
+  setDriveSyncStatus("Mengunggah hasil foto ke Google Drive...");
+
+  try {
+    const imageBlob = await new Promise((resolve, reject) => {
+      finalOutputCanvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Tidak dapat menyiapkan file PNG."));
+      }, "image/png");
+    });
+    const boundary = `raystudio-${Date.now()}-${Math.random()
+      .toString(16)
+      .slice(2)}`;
+    const fileName = `Raystudio-${new Date()
+      .toISOString()
+      .replace(/[:.]/g, "-")}.png`;
+    const metadata = JSON.stringify({ name: fileName, mimeType: "image/png" });
+    const body = new Blob(
+      [
+        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
+        `--${boundary}\r\nContent-Type: image/png\r\n\r\n`,
+        imageBlob,
+        `\r\n--${boundary}--`,
+      ],
+      { type: `multipart/related; boundary=${boundary}` },
+    );
+    const response = await fetch(
+      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${driveAccessToken}`,
+          "Content-Type": `multipart/related; boundary=${boundary}`,
+        },
+        body,
+      },
+    );
+
+    if (response.status === 401) {
+      clearDriveConnection();
+      throw new Error("Sesi Drive berakhir. Hubungkan kembali akun Google.");
+    }
+    if (!response.ok) {
+      const details = (await response.text()).slice(0, 240);
+      throw new Error(`Unggahan gagal (${response.status}): ${details}`);
+    }
+
+    const file = await response.json();
+    driveSyncStatus.replaceChildren(
+      document.createTextNode(`Tersimpan di Drive: ${file.name || fileName}`),
+    );
+    if (file.webViewLink) {
+      const link = document.createElement("a");
+      link.href = file.webViewLink;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = " Buka file";
+      driveSyncStatus.append(link);
+    }
+    driveSyncStatus.dataset.state = "success";
+  } catch (error) {
+    console.error("Gagal menyimpan hasil ke Google Drive:", error);
+    setDriveSyncStatus(error.message, "error");
+  } finally {
+    btnSaveToDrive.disabled = !driveAccessToken;
+  }
+}
+
+// =========================================================
+// EVENT LISTENERS
+// =========================================================
+function bindEvents() {
+  // Kamera
+  cameraSelect.addEventListener("change", (e) => {
+    if (e.target.value) startCamera(e.target.value);
+  });
+
+  document
+    .getElementById("btnRefreshCam")
+    .addEventListener("click", initCameraSystem);
+  btnCloseCamera.addEventListener("click", stopCamera);
+
+  btnFullscreenCamera.addEventListener("click", async () => {
+    cameraFullscreenStatus.textContent = "";
+    cameraFullscreenStatus.classList.add("hidden");
+
+    try {
+      if (document.fullscreenElement === cameraColumn) {
+        await document.exitFullscreen();
+      } else {
+        await cameraColumn.requestFullscreen();
+      }
+    } catch (error) {
+      console.error("Gagal mengaktifkan layar penuh kamera:", error);
+      cameraFullscreenStatus.textContent =
+        "Layar penuh tidak dapat diaktifkan. Coba lagi atau gunakan browser lain.";
+      cameraFullscreenStatus.classList.remove("hidden");
+    }
+  });
+
+  document.addEventListener("fullscreenchange", () => {
+    const isFullscreen = document.fullscreenElement === cameraColumn;
+    btnFullscreenCamera.setAttribute("aria-pressed", String(isFullscreen));
+    btnFullscreenCamera.textContent = isFullscreen
+      ? "⤢ Keluar Layar Penuh"
+      : "⛶ Layar Penuh";
+    if (!isFullscreen) {
+      cameraFullscreenStatus.textContent = "";
+      cameraFullscreenStatus.classList.add("hidden");
+    }
+  });
+
+  chkMirror.addEventListener("change", (e) => {
+    videoFeed.classList.toggle("mirrored", e.target.checked);
+  });
+  videoFeed.classList.add("mirrored");
+
+  chkGrid.addEventListener("change", (e) => {
+    gridOverlay.classList.toggle("hidden", !e.target.checked);
+  });
+
+  chkSimMode.addEventListener("change", (e) => {
+    if (e.target.checked) {
+      startSimulation();
+    } else if (cameraSelect.value) {
+      startCamera(cameraSelect.value);
+    } else {
+      stopCamera();
+    }
+  });
+
+  document
+    .getElementById("btnEnableSimFallback")
+    .addEventListener("click", startSimulation);
+
+  // Tombol Capture & Sesi
+  document
+    .getElementById("btnCaptureSingle")
+    .addEventListener("click", captureSingleSlot);
+  document
+    .getElementById("btnStartAuto")
+    .addEventListener("click", startAutoSession);
+  document.getElementById("btnResetSession").addEventListener("click", () => {
+    if (state.isCapturingSequence) return;
+    state.photos = new Array(state.photoCount).fill(null);
+    state.targetSlotIndex = 0;
+    renderSlots();
+    updateProgressUI();
+  });
+
+  // Preset & Pengaturan Jumlah Foto Manual
+  document.querySelectorAll(".preset-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setPhotoCount(btn.dataset.count, btn.dataset.layout);
+    });
+  });
+
+  inputPhotoCount.addEventListener("change", (e) => {
+    setPhotoCount(e.target.value);
+  });
+
+  selectLayout.addEventListener("change", (e) => {
+    state.layout = e.target.value;
+    setPhotoCount(state.photoCount, state.layout);
+  });
+
+  const themeBgColorInput = document.getElementById("themeBgColor");
+  const themeBgColorValue = document.getElementById("themeBgColorValue");
+  const frameColorSwatches = document.querySelectorAll(".frame-color-swatch");
+  const syncFrameColorPicker = () => {
+    const color = themeBgColorInput.value.toLowerCase();
+    themeBgColorValue.textContent = color.toUpperCase();
+    frameColorSwatches.forEach((swatch) => {
+      swatch.setAttribute(
+        "aria-pressed",
+        String(swatch.dataset.frameColor === color),
+      );
+    });
+  };
+
+  themeBgColorInput.addEventListener("input", syncFrameColorPicker);
+  frameColorSwatches.forEach((swatch) => {
+    swatch.addEventListener("click", () => {
+      themeBgColorInput.value = swatch.dataset.frameColor;
+      syncFrameColorPicker();
+    });
+  });
+  syncFrameColorPicker();
+
+  const bindDecorationColorPicker = (input, selector, dataKey, stateKey) => {
+    input.addEventListener("input", () => {
+      state[stateKey] = input.value;
+      syncDecorationColorSwatches();
+      schedulePreviewRender();
+    });
+
+    document.querySelectorAll(selector).forEach((swatch) => {
+      swatch.addEventListener("click", () => {
+        input.value = swatch.dataset[dataKey];
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    });
+  };
+
+  bindDecorationColorPicker(
+    backgroundColorInput,
+    ".background-color-swatch",
+    "backgroundColor",
+    "backgroundColor",
+  );
+  bindDecorationColorPicker(
+    fontColorInput,
+    ".font-color-swatch",
+    "fontColor",
+    "fontColor",
+  );
+  syncDecorationColorSwatches();
+
+  backgroundPatternSelect.addEventListener("change", (e) => {
+    state.backgroundPattern = e.target.value;
+    schedulePreviewRender();
+  });
+
+  document.querySelectorAll('input[name="frameSticker"]').forEach((input) => {
+    input.addEventListener("change", () => {
+      state.stickers = Array.from(
+        document.querySelectorAll('input[name="frameSticker"]:checked'),
+      ).map((sticker) => sticker.value);
+      schedulePreviewRender();
+    });
+  });
+
+  // Modal Tema
+  const themeModal = document.getElementById("themeModal");
+  const openThemeModal = (focusSavedThemes = false) => {
+    themeModal.classList.remove("hidden");
+    if (focusSavedThemes) {
+      document.getElementById("savedThemesList").focus();
+    }
+  };
+
+  document
+    .getElementById("btnToggleThemeModal")
+    .addEventListener("click", () => openThemeModal());
+  document
+    .getElementById("btnQuickAddTheme")
+    .addEventListener("click", () => openThemeModal());
+  document
+    .getElementById("btnQuickDeleteTheme")
+    .addEventListener("click", () => openThemeModal(true));
+  document
+    .getElementById("btnCloseThemeModal")
+    .addEventListener("click", () => {
+      themeModal.classList.add("hidden");
+    });
+
+  // Simpan Tema Baru
+  document
+    .getElementById("formAddTheme")
+    .addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("themeName").value.trim();
+      if (!name) return;
+
+      const logoFile = document.getElementById("themeLogoUpload").files[0];
+      const overlayFile =
+        document.getElementById("themeOverlayUpload").files[0];
+
+      const newTheme = {
+        id: "custom-" + Date.now(),
+        name,
+        bgColor: document.getElementById("themeBgColor").value,
+        textColor: document.getElementById("themeTextColor").value,
+        accentColor: document.getElementById("themeAccentColor").value,
+        borderStyle: document.getElementById("themeBorderStyle").value,
+        logoDataUrl: await fileToDataUrl(logoFile),
+        overlayDataUrl: await fileToDataUrl(overlayFile),
+        builtin: false,
+      };
+
+      state.themes.push(newTheme);
+      state.selectedThemeId = newTheme.id;
+      state.backgroundColor = newTheme.bgColor;
+      backgroundColorInput.value = state.backgroundColor;
+      state.fontColor = newTheme.textColor;
+      fontColorInput.value = state.fontColor;
+      syncDecorationColorSwatches();
+      saveCustomThemes();
+      renderThemeSelector();
+      renderSavedThemesList();
+      e.target.reset();
+      alert(`Tema "${name}" berhasil ditambahkan!`);
+    });
+
+  // Export & Import JSON Tema
+  document.getElementById("btnExportThemes").addEventListener("click", () => {
+    const customOnly = state.themes.filter((t) => !t.builtin);
+    const blob = new Blob([JSON.stringify(customOnly, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "raystudio-themes.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document
+    .getElementById("inputImportThemes")
+    .addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const imported = JSON.parse(text);
+        if (Array.isArray(imported)) {
+          imported.forEach((item) => {
+            if (item.name && item.bgColor) {
+              state.themes.push({
+                ...item,
+                id:
+                  "custom-" +
+                  Date.now() +
+                  "-" +
+                  Math.random().toString(36).slice(2, 6),
+                builtin: false,
+              });
+            }
+          });
+          saveCustomThemes();
+          renderThemeSelector();
+          renderSavedThemesList();
+          alert("Tema berhasil diimpor!");
+        }
+      } catch {
+        alert("File JSON tema tidak valid.");
+      }
+      e.target.value = "";
+    });
+
+  // Modal Preview & Download
+  const previewModal = document.getElementById("previewModal");
+  btnOpenPreview.addEventListener("click", openPreviewModal);
+  document
+    .getElementById("btnClosePreviewModal")
+    .addEventListener("click", () => {
+      previewModal.classList.add("hidden");
+      window.clearTimeout(previewRenderTimer);
+      previewRenderTimer = null;
+    });
+
+  driveClientIdInput.addEventListener("change", () => {
+    const clientId = driveClientIdInput.value.trim();
+    if (clientId) {
+      localStorage.setItem(DRIVE_CLIENT_ID_STORAGE_KEY, clientId);
+    } else {
+      localStorage.removeItem(DRIVE_CLIENT_ID_STORAGE_KEY);
+    }
+
+    if (driveConnectedClientId && clientId !== driveConnectedClientId) {
+      clearDriveConnection();
+      setDriveSyncStatus("Client ID berubah. Hubungkan Drive kembali.");
+    }
+  });
+  driveClientIdInput.addEventListener("focus", () => {
+    if (!isSupportedDriveOrigin()) return;
+    loadGoogleIdentityServices().catch((error) => {
+      console.error("Gagal memuat layanan login Google:", error);
+      setDriveSyncStatus(error.message, "error");
+    });
+  });
+  btnConnectDrive.addEventListener("click", connectGoogleDrive);
+  btnSaveToDrive.addEventListener("click", savePreviewToDrive);
+
+  document.getElementById("btnDownloadPNG").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = finalOutputCanvas.toDataURL("image/png");
+    a.download = `Raystudio-${Date.now()}.png`;
+    a.click();
+  });
+
+  document.getElementById("btnDownloadJPG").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = finalOutputCanvas.toDataURL("image/jpeg", 0.95);
+    a.download = `Raystudio-${Date.now()}.jpg`;
+    a.click();
+  });
+
+  document.getElementById("btnPrintResult").addEventListener("click", () => {
+    window.print();
+  });
+}
+
+function escapeHtml(str) {
+  return str.replace(
+    /[&<>"']/g,
+    (m) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[m],
+  );
+}

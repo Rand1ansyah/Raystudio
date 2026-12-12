@@ -1,0 +1,65 @@
+[
+  {
+    "name": "Royal Javanese Gold",
+    "bgColor": "#1c140d",
+    "textColor": "#fef3c7",
+    "accentColor": "#d97706",
+    "borderStyle": "double",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Sage Botanical Garden",
+    "bgColor": "#eef3ee",
+    "textColor": "#2c3e32",
+    "accentColor": "#6b8e78",
+    "borderStyle": "clean",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Timeless White & Pearl",
+    "bgColor": "#ffffff",
+    "textColor": "#334155",
+    "accentColor": "#cbd5e1",
+    "borderStyle": "polaroid",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Romantic Dusty Rose",
+    "bgColor": "#fdf2f4",
+    "textColor": "#6b2d3c",
+    "accentColor": "#d48c9a",
+    "borderStyle": "double",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Rustic Terracotta",
+    "bgColor": "#f7efe8",
+    "textColor": "#5c3424",
+    "accentColor": "#c26345",
+    "borderStyle": "polaroid",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Midnight Black Tie",
+    "bgColor": "#090d16",
+    "textColor": "#f8fafc",
+    "accentColor": "#eab308",
+    "borderStyle": "double",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Minang / Melayu Maroon",
+    "bgColor": "#4a0e17",
+    "textColor": "#fef08a",
+    "accentColor": "#f59e0b",
+    "borderStyle": "double",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  }
+]

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "Classic 35mm Film Roll",
+    "bgColor": "#121212",
+    "textColor": "#fbbf24",
+    "accentColor": "#ef4444",
+    "borderStyle": "film",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Fujifilm Superia Green",
+    "bgColor": "#143326",
+    "textColor": "#fef08a",
+    "accentColor": "#22c55e",
+    "borderStyle": "film",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Wild West Cowboy",
+    "bgColor": "#e6d2b5",
+    "textColor": "#3e2212",
+    "accentColor": "#9a3412",
+    "borderStyle": "double",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Y2K Cyber Pink",
+    "bgColor": "#ff4da6",
+    "textColor": "#ffffff",
+    "accentColor": "#fef08a",
+    "borderStyle": "polaroid",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Vintage Newspaper",
+    "bgColor": "#f3efe6",
+    "textColor": "#1c1917",
+    "accentColor": "#57534e",
+    "borderStyle": "double",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Cyberpunk Tokyo Neon",
+    "bgColor": "#090514",
+    "textColor": "#22d3ee",
+    "accentColor": "#f43f5e",
+    "borderStyle": "double",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Coquette Ribbon Pastel",
+    "bgColor": "#ffe4e6",
+    "textColor": "#881337",
+    "accentColor": "#fb7185",
+    "borderStyle": "polaroid",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Retro Arcade 80s",
+    "bgColor": "#1e1b4b",
+    "textColor": "#fde047",
+    "accentColor": "#f97316",
+    "borderStyle": "film",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Matcha Latte Minimalist",
+    "bgColor": "#dce7d5",
+    "textColor": "#2d3a27",
+    "accentColor": "#658354",
+    "borderStyle": "clean",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  },
+  {
+    "name": "Monochrome Noir Editorial",
+    "bgColor": "#000000",
+    "textColor": "#ffffff",
+    "accentColor": "#a1a1aa",
+    "borderStyle": "clean",
+    "logoDataUrl": null,
+    "overlayDataUrl": null
+  }
+]
