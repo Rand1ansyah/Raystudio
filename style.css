@@ -529,7 +529,7 @@ body {
 
 .camera-column.fullscreen-active {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(190px, 25vw, 280px);
+  grid-template-columns: minmax(0, 1fr) clamp(175px, 19vw, 220px);
   grid-template-rows: minmax(0, 1fr);
   gap: clamp(10px, 1.5vw, 20px);
   width: 100vw;
@@ -542,11 +542,44 @@ body {
 }
 
 .camera-column.fullscreen-active .camera-section {
+  position: relative;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
   padding: clamp(10px, 1.2vw, 16px);
   gap: clamp(8px, 1.2vh, 14px);
+}
+
+.camera-column.fullscreen-active .camera-toolbar {
+  position: absolute;
+  z-index: 20;
+  top: 8px;
+  right: 8px;
+  pointer-events: none;
+}
+
+.camera-column.fullscreen-active .camera-select-group,
+.camera-column.fullscreen-active .camera-toggles > :not(#btnFullscreenCamera) {
+  display: none;
+}
+
+.camera-column.fullscreen-active .camera-toggles {
+  pointer-events: auto;
+}
+
+.camera-column.fullscreen-active #btnFullscreenCamera {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  place-items: center;
+  font-size: 1.25rem;
+}
+
+.camera-column.fullscreen-active #cameraFullscreenStatus,
+.camera-column.fullscreen-active .capture-controls {
+  display: none;
 }
 
 .camera-column.fullscreen-active .viewport-wrapper {
@@ -561,21 +594,56 @@ body {
 }
 
 .camera-column.fullscreen-active .photo-results-panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
   max-height: 100%;
-  overflow: auto;
+  overflow: hidden;
   padding: clamp(10px, 1.2vw, 16px);
 }
 
 .camera-column.fullscreen-active .photo-results-panel h2 {
   font-size: clamp(0.9rem, 1.2vw, 1.1rem);
   line-height: 1.35;
+  flex: 0 0 auto;
 }
 
 .camera-column.fullscreen-active .slots-grid {
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: none;
-  overflow: visible;
+  overflow-y: auto;
+}
+
+.camera-column.fullscreen-active .capture-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.camera-column.fullscreen-active .capture-buttons .btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  white-space: normal;
+}
+
+.camera-column.fullscreen-active #btnStartAuto {
+  order: 0;
+}
+
+.camera-column.fullscreen-active #btnCaptureSingle {
+  order: 1;
+}
+
+.camera-column.fullscreen-active #btnResetSession {
+  order: 2;
 }
 
 @media (orientation: portrait) {

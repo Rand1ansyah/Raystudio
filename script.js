@@ -78,6 +78,9 @@ const state = {
 const videoFeed = document.getElementById("videoFeed");
 const simCanvas = document.getElementById("simCanvas");
 const cameraColumn = document.getElementById("cameraColumn");
+const captureControls = document.querySelector(".capture-controls");
+const captureButtons = document.querySelector(".capture-buttons");
+const photoResultsPanel = document.querySelector(".photo-results-panel");
 const btnFullscreenCamera = document.getElementById("btnFullscreenCamera");
 const cameraFullscreenStatus = document.getElementById(
   "cameraFullscreenStatus",
@@ -1364,10 +1367,20 @@ function bindEvents() {
   document.addEventListener("fullscreenchange", () => {
     const isFullscreen = document.fullscreenElement === cameraColumn;
     cameraColumn.classList.toggle("fullscreen-active", isFullscreen);
+    if (isFullscreen) {
+      photoResultsPanel.append(captureButtons);
+    } else {
+      captureControls.append(captureButtons);
+    }
     btnFullscreenCamera.setAttribute("aria-pressed", String(isFullscreen));
-    btnFullscreenCamera.textContent = isFullscreen
-      ? "⤢ Keluar Layar Penuh"
-      : "⛶ Layar Penuh";
+    btnFullscreenCamera.textContent = isFullscreen ? "⤢" : "⛶ Layar Penuh";
+    btnFullscreenCamera.setAttribute(
+      "aria-label",
+      isFullscreen ? "Keluar layar penuh" : "Masuk layar penuh",
+    );
+    btnFullscreenCamera.title = isFullscreen
+      ? "Keluar layar penuh"
+      : "Masuk layar penuh";
     if (!isFullscreen) {
       cameraFullscreenStatus.textContent = "";
       cameraFullscreenStatus.classList.add("hidden");
