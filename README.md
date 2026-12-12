@@ -1,1 +1,40 @@
 # Raystudio
+
+## Tema PNG di Supabase Storage
+
+Menu **Tambah Tema** dapat menyimpan bingkai PNG transparan sebagai overlay di
+Supabase Storage. Warna, logo, dan daftar tema tetap tersimpan di browser pada
+perangkat ini. PNG akan menutupi seluruh hasil cetak; sesuaikan transparansi
+dan proporsi gambar dengan tata letak foto.
+
+1. Buat proyek Supabase dan bucket Storage **public**, misalnya `theme-frames`.
+   Batasi jenis file bucket ke `image/png` dan atur batas ukuran sesuai kebutuhan.
+2. Tambahkan policy Storage untuk mengizinkan role `anon` melakukan **INSERT**
+   pada folder `frames` di bucket tersebut. Contoh melalui SQL Editor (ganti
+   `theme-frames` jika nama bucket berbeda):
+
+   ```sql
+   create policy "Anonymous theme PNG uploads"
+   on storage.objects for insert to anon
+   with check (
+     bucket_id = 'theme-frames'
+     and (storage.foldername(name))[1] = 'frames'
+   );
+   ```
+
+3. Di menu **Tambah Tema**, pilih PNG, pilih **Supabase Storage**, lalu isi
+   URL proyek, publishable key atau anon key, dan nama bucket. Simpan tema.
+   Gunakan URL HTTPS dan jalankan aplikasi melalui HTTPS atau localhost.
+
+Bucket public membuat gambar dapat dibaca siapa pun yang memiliki URL-nya.
+Policy unggah anonim berarti siapa pun yang mengetahui konfigurasi proyek
+dapat mengunggah ke folder tersebut dan berpotensi menghabiskan kuota; gunakan
+proyek khusus, batas ukuran dan pemantauan, atau jangan aktifkan policy ini
+jika risiko tersebut tidak dapat diterima. Jangan pernah memasukkan secret key
+atau service_role key. Konfigurasi dan daftar tema disimpan di localStorage,
+bukan secara rahasia atau tersinkron antarperangkat.
+
+Menghapus tema dari aplikasi hanya menghapus daftar lokal, bukan file di
+Supabase. Hapus file yang tidak dibutuhkan melalui dashboard Supabase. Export
+JSON hanya menyimpan URL PNG Supabase; gambar tetap membutuhkan bucket publik
+dan koneksi internet pada perangkat tujuan.

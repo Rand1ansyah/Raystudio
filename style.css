@@ -1498,6 +1498,30 @@ body {
   font-size: 0.72rem;
 }
 
+.supabase-settings {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 9px;
+  background: var(--bg-card);
+}
+
+.supabase-settings small {
+  display: block;
+  line-height: 1.5;
+}
+
+.theme-upload-status:not(:empty) {
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.theme-upload-status[data-state="error"] {
+  color: var(--danger);
+}
+
 .overlay-example {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr);

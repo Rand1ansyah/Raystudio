@@ -460,6 +460,35 @@
               </div>
             </div>
 
+            <div class="form-group">
+              <label for="themeStorage">Penyimpanan Bingkai PNG:</label>
+              <select id="themeStorage">
+                <option value="local">Perangkat ini</option>
+                <option value="supabase">Supabase Storage</option>
+              </select>
+            </div>
+            <div id="supabaseSettings" class="supabase-settings hidden">
+              <div class="form-group">
+                <label for="supabaseUrl">URL proyek Supabase:</label>
+                <input type="url" id="supabaseUrl" placeholder="https://proyek.supabase.co" />
+              </div>
+              <div class="form-group">
+                <label for="supabaseKey">Publishable key / anon key:</label>
+                <input type="text" id="supabaseKey" autocomplete="off" />
+              </div>
+              <div class="form-group">
+                <label for="supabaseBucket">Nama bucket publik:</label>
+                <input type="text" id="supabaseBucket" placeholder="theme-frames" />
+              </div>
+              <small>
+                Pilih file PNG di atas. Daftar tema hanya tersimpan di perangkat ini;
+                menghapus tema tidak menghapus file di Supabase. Unggahan tanpa
+                login dapat digunakan oleh siapa pun yang mengetahui konfigurasi
+                proyek. Jangan gunakan service_role atau secret key.
+              </small>
+            </div>
+            <p id="themeUploadStatus" class="theme-upload-status" role="status" aria-live="polite"></p>
+
             <button type="submit" class="btn btn-primary full-width">
               💾 Simpan Tema Baru
             </button>

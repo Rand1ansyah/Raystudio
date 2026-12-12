@@ -3,6 +3,7 @@
 // =========================================================
 
 const STORAGE_KEY_THEMES = "raystudio_photobooth_themes_v1";
+const STORAGE_KEY_SUPABASE = "raystudio_photobooth_supabase_v1";
 const DRIVE_CLIENT_ID_STORAGE_KEY = "raystudio_photobooth_drive_client_id_v1";
 const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
@@ -761,12 +762,92 @@ function fileToDataUrl(file) {
   });
 }
 
+function getSupabaseSettings() {
+  const projectUrl = document.getElementById("supabaseUrl").value.trim();
+  const key = document.getElementById("supabaseKey").value.trim();
+  const bucket = document.getElementById("supabaseBucket").value.trim();
+  let url;
+  try {
+    url = new URL(projectUrl);
+  } catch {
+    throw new Error("URL proyek Supabase tidak valid.");
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username || url.password || url.pathname !== "/" || url.search || url.hash
+  ) {
+    throw new Error("Gunakan URL proyek HTTPS tanpa path atau kredensial.");
+  }
+  if (!/^[a-zA-Z0-9._-]{1,100}$/.test(bucket)) {
+    throw new Error("Nama bucket tidak valid.");
+  }
+  if (!key.startsWith("sb_publishable_")) {
+    let payload;
+    try {
+      const parts = key.split(".");
+      if (parts.length !== 3) throw new Error("Format key tidak valid.");
+      payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    } catch {
+      throw new Error("Gunakan publishable key atau anon key Supabase.");
+    }
+    if (payload.role !== "anon") {
+      throw new Error("Gunakan anon key, bukan service_role atau secret key.");
+    }
+  }
+  return { url: url.origin, key, bucket };
+}
+
+async function uploadThemePng(file, settings) {
+  if (!file || file.type !== "image/png") {
+    throw new Error("Pilih file bingkai berformat PNG untuk diunggah.");
+  }
+  const signature = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  if (signature.length !== 8 || !signature.every((byte, i) =>
+    byte === [137, 80, 78, 71, 13, 10, 26, 10][i]
+  )) {
+    throw new Error("File yang dipilih bukan PNG yang valid.");
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    await loadImage(objectUrl);
+  } catch {
+    throw new Error("File PNG tidak dapat dibuka.");
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+
+  const path = `frames/${crypto.randomUUID()}.png`;
+  const endpoint = `${settings.url}/storage/v1/object/${encodeURIComponent(settings.bucket)}/${path}`;
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      apikey: settings.key,
+      Authorization: `Bearer ${settings.key}`,
+      "Content-Type": "image/png",
+      "x-upsert": "false",
+    },
+    body: file,
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(`Unggah Supabase gagal (${response.status}): ${detail}`);
+  }
+  const publicUrl = `${settings.url}/storage/v1/object/public/${encodeURIComponent(settings.bucket)}/${path}`;
+  try {
+    await loadImage(publicUrl);
+  } catch {
+    throw new Error(`PNG terunggah, tetapi tidak dapat dibaca secara publik. Periksa bucket dan CORS. Hapus file ${path} di Supabase jika tidak diperlukan.`);
+  }
+  return { publicUrl, path };
+}
+
 function loadImage(src) {
   return new Promise((resolve, reject) => {
     if (!src) return resolve(null);
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = reject;
+    if (/^https?:\/\//i.test(src)) img.crossOrigin = "anonymous";
     img.src = src;
   });
 }
@@ -1127,9 +1208,14 @@ function schedulePreviewRender() {
 async function openPreviewModal() {
   window.clearTimeout(previewRenderTimer);
   previewRenderTimer = null;
-  await previewRenderPromise;
-  await renderFinalPhotobooth();
-  document.getElementById("previewModal").classList.remove("hidden");
+  try {
+    await previewRenderPromise;
+    await renderFinalPhotobooth();
+    document.getElementById("previewModal").classList.remove("hidden");
+  } catch (error) {
+    console.error("Gagal memuat pratinjau:", error);
+    alert("Gagal memuat pratinjau. Periksa koneksi dan akses gambar tema.");
+  }
 }
 
 function isSupportedDriveOrigin() {
@@ -1531,6 +1617,26 @@ function bindEvents() {
       themeModal.classList.add("hidden");
     });
 
+  const themeStorage = document.getElementById("themeStorage");
+  const supabaseSettings = document.getElementById("supabaseSettings");
+  const themeUploadStatus = document.getElementById("themeUploadStatus");
+  const updateThemeStorage = () => {
+    supabaseSettings.classList.toggle("hidden", themeStorage.value !== "supabase");
+  };
+  themeStorage.addEventListener("change", updateThemeStorage);
+  try {
+    const settings = JSON.parse(localStorage.getItem(STORAGE_KEY_SUPABASE) || "null");
+    if (settings) {
+      document.getElementById("supabaseUrl").value = settings.url;
+      document.getElementById("supabaseKey").value = settings.key;
+      document.getElementById("supabaseBucket").value = settings.bucket;
+    }
+  } catch (error) {
+    console.error("Gagal membaca konfigurasi Supabase:", error);
+    themeUploadStatus.textContent = "Konfigurasi Supabase tidak dapat dibaca. Isi kembali pengaturan.";
+    themeUploadStatus.dataset.state = "error";
+  }
+
   // Simpan Tema Baru
   document
     .getElementById("formAddTheme")
@@ -1543,30 +1649,62 @@ function bindEvents() {
       const overlayFile =
         document.getElementById("themeOverlayUpload").files[0];
 
-      const newTheme = {
-        id: "custom-" + Date.now(),
-        name,
-        bgColor: document.getElementById("themeBgColor").value,
-        textColor: document.getElementById("themeTextColor").value,
-        accentColor: document.getElementById("themeAccentColor").value,
-        borderStyle: document.getElementById("themeBorderStyle").value,
-        logoDataUrl: await fileToDataUrl(logoFile),
-        overlayDataUrl: await fileToDataUrl(overlayFile),
-        builtin: false,
-      };
-
-      state.themes.push(newTheme);
-      state.selectedThemeId = newTheme.id;
-      state.backgroundColor = newTheme.bgColor;
-      backgroundColorInput.value = state.backgroundColor;
-      state.fontColor = newTheme.textColor;
-      fontColorInput.value = state.fontColor;
-      syncDecorationColorSwatches();
-      saveCustomThemes();
-      renderThemeSelector();
-      renderSavedThemesList();
-      e.target.reset();
-      alert(`Tema "${name}" berhasil ditambahkan!`);
+      const submitButton = e.target.querySelector('button[type="submit"]');
+      submitButton.disabled = true;
+      themeUploadStatus.dataset.state = "info";
+      themeUploadStatus.textContent = "Menyimpan tema...";
+      let uploaded;
+      let settings;
+      try {
+        const logoDataUrl = await fileToDataUrl(logoFile);
+        let overlayDataUrl;
+        if (themeStorage.value === "supabase") {
+          settings = getSupabaseSettings();
+          localStorage.setItem(STORAGE_KEY_SUPABASE, JSON.stringify(settings));
+          uploaded = await uploadThemePng(overlayFile, settings);
+          overlayDataUrl = uploaded.publicUrl;
+        } else {
+          overlayDataUrl = await fileToDataUrl(overlayFile);
+        }
+        const newTheme = {
+          id: "custom-" + Date.now(),
+          name,
+          bgColor: document.getElementById("themeBgColor").value,
+          textColor: document.getElementById("themeTextColor").value,
+          accentColor: document.getElementById("themeAccentColor").value,
+          borderStyle: document.getElementById("themeBorderStyle").value,
+          logoDataUrl,
+          overlayDataUrl,
+          builtin: false,
+        };
+        const customThemes = [...state.themes.filter((t) => !t.builtin), newTheme];
+        localStorage.setItem(STORAGE_KEY_THEMES, JSON.stringify(customThemes));
+        state.themes.push(newTheme);
+        state.selectedThemeId = newTheme.id;
+        state.backgroundColor = newTheme.bgColor;
+        backgroundColorInput.value = state.backgroundColor;
+        state.fontColor = newTheme.textColor;
+        fontColorInput.value = state.fontColor;
+        syncDecorationColorSwatches();
+        renderThemeSelector();
+        renderSavedThemesList();
+        const settingsInputs = ["supabaseUrl", "supabaseKey", "supabaseBucket"];
+        const settingsValues = settingsInputs.map(
+          (id) => document.getElementById(id).value,
+        );
+        e.target.reset();
+        settingsInputs.forEach((id, index) => {
+          document.getElementById(id).value = settingsValues[index];
+        });
+        updateThemeStorage();
+        themeUploadStatus.textContent = `Tema "${name}" berhasil ditambahkan.`;
+      } catch (error) {
+        console.error("Gagal menyimpan tema:", error);
+        themeUploadStatus.dataset.state = "error";
+        themeUploadStatus.textContent = `Gagal menyimpan tema: ${error.message}${uploaded ? ` File ${uploaded.path} sudah terunggah; hapus secara manual di Supabase jika tidak diperlukan.` : ""}`;
+      } finally {
+        submitButton.disabled = false;
+      }
     });
 
   // Export & Import JSON Tema
