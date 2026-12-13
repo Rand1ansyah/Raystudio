@@ -2135,3 +2135,46 @@ body {
   max-height: 300px;
   object-fit: contain;
 }
+
+@media (min-width: 901px) {
+  .welcome-content {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: clamp(40px, 5vw, 88px);
+    width: min(1480px, 100%);
+  }
+
+  .welcome-brand {
+    width: clamp(130px, min(11vw, 18vh), 200px);
+  }
+
+  .welcome-eyebrow {
+    margin-top: clamp(28px, 5vh, 88px);
+    font-size: clamp(0.8rem, 0.95vw, 1rem);
+  }
+
+  .welcome-copy h2 {
+    font-size: clamp(3rem, min(4.6vw, 8vh), 5rem);
+  }
+
+  .welcome-description {
+    max-width: 560px;
+    font-size: clamp(1.1rem, 1.35vw, 1.4rem);
+  }
+
+  .welcome-cta {
+    padding: 18px 24px 18px 28px;
+    font-size: clamp(1.05rem, 1.25vw, 1.3rem);
+  }
+
+  .welcome-footnote {
+    font-size: clamp(0.75rem, 0.85vw, 0.9rem);
+  }
+
+  .welcome-gallery {
+    width: min(100%, 820px, calc((100vh - 160px) * 1.5));
+  }
+
+  .welcome-photo-card {
+    width: clamp(130px, 28%, 230px);
+  }
+}
