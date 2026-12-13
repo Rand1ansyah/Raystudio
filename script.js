@@ -617,6 +617,17 @@ function getActiveTheme() {
   );
 }
 
+function selectTheme(theme) {
+  state.selectedThemeId = theme.id;
+  state.backgroundColor = theme.bgColor;
+  backgroundColorInput.value = theme.bgColor;
+  state.fontColor = theme.textColor;
+  fontColorInput.value = theme.textColor;
+  syncDecorationColorSwatches();
+  renderThemeSelector();
+  schedulePreviewRender();
+}
+
 function renderThemeSelector() {
   const grid = document.getElementById("themeSelectorGrid");
   grid.innerHTML = "";
@@ -688,15 +699,7 @@ function renderThemeSelector() {
     btn.appendChild(preview);
     btn.appendChild(info);
 
-    btn.addEventListener("click", () => {
-      state.selectedThemeId = theme.id;
-      state.backgroundColor = theme.bgColor;
-      backgroundColorInput.value = theme.bgColor;
-      state.fontColor = theme.textColor;
-      fontColorInput.value = theme.textColor;
-      syncDecorationColorSwatches();
-      renderThemeSelector();
-    });
+    btn.addEventListener("click", () => selectTheme(theme));
 
     grid.appendChild(btn);
   });
@@ -739,10 +742,11 @@ function renderSavedThemesList() {
 
         state.themes = state.themes.filter((t) => t.id !== theme.id);
         if (state.selectedThemeId === theme.id) {
-          state.selectedThemeId = DEFAULT_THEMES[0].id;
+          selectTheme(DEFAULT_THEMES[0]);
+        } else {
+          renderThemeSelector();
         }
         saveCustomThemes();
-        renderThemeSelector();
         renderSavedThemesList();
       });
       row.appendChild(delBtn);
@@ -1680,13 +1684,7 @@ function bindEvents() {
         const customThemes = [...state.themes.filter((t) => !t.builtin), newTheme];
         localStorage.setItem(STORAGE_KEY_THEMES, JSON.stringify(customThemes));
         state.themes.push(newTheme);
-        state.selectedThemeId = newTheme.id;
-        state.backgroundColor = newTheme.bgColor;
-        backgroundColorInput.value = state.backgroundColor;
-        state.fontColor = newTheme.textColor;
-        fontColorInput.value = state.fontColor;
-        syncDecorationColorSwatches();
-        renderThemeSelector();
+        selectTheme(newTheme);
         renderSavedThemesList();
         const settingsInputs = ["supabaseUrl", "supabaseKey", "supabaseBucket"];
         const settingsValues = settingsInputs.map(

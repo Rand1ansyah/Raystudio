@@ -7,6 +7,10 @@ Supabase Storage. Warna, logo, dan daftar tema tetap tersimpan di browser pada
 perangkat ini. PNG akan menutupi seluruh hasil cetak; sesuaikan transparansi
 dan proporsi gambar dengan tata letak foto.
 
+Warna latar, teks, aksen, dan gaya bingkai hasil mengikuti tema yang dipilih.
+Warna latar dan teks masih dapat diubah pada pengaturan dekorasi; memilih tema
+lain akan menerapkan warna tema tersebut. PNG overlay tidak diwarnai ulang.
+
 1. Buat proyek Supabase dan bucket Storage **public**, misalnya `theme-frames`.
    Batasi jenis file bucket ke `image/png` dan atur batas ukuran sesuai kebutuhan.
 2. Tambahkan policy Storage untuk mengizinkan role `anon` melakukan **INSERT**
