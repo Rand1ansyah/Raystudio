@@ -1531,14 +1531,7 @@ async function renderOverlayPhotobooth(theme, overlay, areas) {
     }
   }
   ctx.drawImage(overlay, -offsetX, -offsetY, originalWidth, originalHeight);
-  updatePrintSizeInfo(
-    width,
-    height,
-    areas.map((a) => ({
-      w: a.width * originalWidth,
-      h: a.height * originalHeight,
-    })),
-  );
+  updatePrintSizeInfo(width, height);
   drawFrameStickers(
     ctx,
     state.stickers,
@@ -1690,11 +1683,7 @@ async function renderFinalPhotobooth() {
     ctx.drawImage(overlayImg, 0, 0, canvasW, canvasH);
   }
 
-  updatePrintSizeInfo(
-    canvasW,
-    canvasH,
-    Array.from({ length: count }, () => ({ w: slotW, h: slotH })),
-  );
+  updatePrintSizeInfo(canvasW, canvasH);
   drawFrameStickers(
     ctx,
     state.stickers,
@@ -1723,7 +1712,7 @@ function formatSize(wMm, hMm) {
 }
 
 // Ukuran cetak mengikuti tombol Cetak Langsung: sisi terpanjang 6 inci.
-function updatePrintSizeInfo(width, height, slots) {
+function updatePrintSizeInfo(width, height) {
   const list = document.getElementById("printSizeList");
   if (!list) return;
   const mmPerPx = PRINT_LONG_SIDE_MM / Math.max(width, height);
@@ -1763,19 +1752,6 @@ function updatePrintSizeInfo(width, height, slots) {
     paperEl.textContent = `Rasio tidak standar. Gunakan kertas ${fitting.name} atau lebih besar, lalu gunting sesuai ukuran di atas.`;
   } else {
     paperEl.textContent = "Rasio tidak standar. Gunakan kertas kustom sesuai ukuran di atas.";
-  }
-
-  const photosEl = document.getElementById("printSizePhotos");
-  photosEl.replaceChildren();
-  const sizes = slots.map((slot) => formatSize(slot.w * mmPerPx, slot.h * mmPerPx));
-  const allSame = sizes.every((size) => size === sizes[0]);
-  const entries = allSame
-    ? [`${slots.length} foto, masing-masing ${sizes[0]}`]
-    : sizes.map((size, index) => `Foto ${index + 1}: ${size}`);
-  for (const text of entries) {
-    const li = document.createElement("li");
-    li.textContent = text;
-    photosEl.appendChild(li);
   }
 }
 
