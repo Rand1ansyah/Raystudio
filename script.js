@@ -144,6 +144,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   setPhotoCount(3, "strip");
   bindEvents();
   syncRemoteThemes();
+  startRemoteThemePolling();
   document.getElementById("btnEnterApp").addEventListener("click", async () => {
     document.getElementById("welcomeScreen").classList.add("hidden");
     document.body.classList.remove("welcome-active");
@@ -639,6 +640,9 @@ async function supabaseRequest(path, options = {}) {
   return response;
 }
 
+let remoteThemesSignature = null;
+const REMOTE_THEMES_POLL_MS = 8000;
+
 async function syncRemoteThemes() {
   try {
     const response = await supabaseRequest(
@@ -649,19 +653,33 @@ async function syncRemoteThemes() {
       .map((row) => row.data)
       .filter((t) => t?.id && t.name && t.bgColor)
       .map((t) => ({ ...t, builtin: false, remote: true }));
+    const signature = JSON.stringify(remoteThemes);
+    if (signature === remoteThemesSignature) return;
+    const picker = document.getElementById("themePickerModal");
+    if (picker && !picker.classList.contains("hidden")) return;
+    remoteThemesSignature = signature;
     const remoteIds = new Set(remoteThemes.map((t) => t.id));
     state.themes = [
       ...state.themes.filter((t) => !t.remote && !remoteIds.has(t.id)),
       ...remoteThemes,
     ];
     if (!state.themes.some((t) => t.id === state.selectedThemeId)) {
-      state.selectedThemeId = DEFAULT_THEMES[0].id;
+      selectTheme(DEFAULT_THEMES[0]);
     }
     renderThemeSelector();
     renderSavedThemesList();
   } catch (error) {
     console.warn("Tema bersama tidak dapat dimuat:", error);
   }
+}
+
+function startRemoteThemePolling() {
+  setInterval(() => {
+    if (!document.hidden) syncRemoteThemes();
+  }, REMOTE_THEMES_POLL_MS);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) syncRemoteThemes();
+  });
 }
 
 async function runAdminAction(rpcName, buildBody) {
