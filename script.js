@@ -858,6 +858,39 @@ function renderSavedThemesList() {
     row.appendChild(meta);
 
     if (!theme.builtin) {
+      const actions = document.createElement("div");
+      actions.className = "saved-theme-actions";
+
+      const renameBtn = document.createElement("button");
+      renameBtn.type = "button";
+      renameBtn.className = "btn btn-secondary";
+      renameBtn.style.padding = "5px 9px";
+      renameBtn.textContent = "Ubah Nama";
+      renameBtn.addEventListener("click", async () => {
+        const entered = window.prompt("Nama tema baru:", theme.name);
+        const newName = entered?.trim();
+        if (!newName || newName === theme.name) return;
+
+        if (theme.remote) {
+          const { remote, builtin, ...data } = theme;
+          try {
+            await runAdminAction("admin_save_theme", (p_pin) => ({
+              p_pin,
+              p_theme: { ...data, name: newName },
+            }));
+          } catch (error) {
+            window.alert(`Gagal mengubah nama tema: ${error.message}`);
+            return;
+          }
+        }
+
+        theme.name = newName;
+        saveCustomThemes();
+        renderThemeSelector();
+        renderSavedThemesList();
+      });
+      actions.appendChild(renameBtn);
+
       const delBtn = document.createElement("button");
       delBtn.type = "button";
       delBtn.className = "btn btn-danger";
@@ -893,7 +926,8 @@ function renderSavedThemesList() {
         saveCustomThemes();
         renderSavedThemesList();
       });
-      row.appendChild(delBtn);
+      actions.appendChild(delBtn);
+      row.appendChild(actions);
     }
 
     list.appendChild(row);

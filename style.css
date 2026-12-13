@@ -2178,3 +2178,9 @@ body {
     width: clamp(130px, 28%, 230px);
   }
 }
+
+.saved-theme-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
