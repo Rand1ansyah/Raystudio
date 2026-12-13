@@ -30,17 +30,19 @@ lain akan menerapkan warna tema tersebut. PNG overlay tidak diwarnai ulang.
    );
    ```
 
-3. Di menu **Tambah Tema**, pilih PNG, pilih **Supabase Storage**, lalu isi
-   URL proyek, publishable key atau anon key, dan nama bucket. Simpan tema.
-   Gunakan URL HTTPS dan jalankan aplikasi melalui HTTPS atau localhost.
+3. Di menu **Tambah Tema**, pilih PNG lalu simpan tema. **Supabase Storage**
+   adalah penyimpanan bawaan; URL proyek, anon key, dan nama bucket
+   (`frame_photobooth`) tertanam di `SUPABASE_CONFIG` pada `script.js`. Ubah
+   nilai tersebut jika berpindah proyek atau bucket. Jalankan aplikasi melalui
+   HTTPS atau localhost.
 
 Bucket public membuat gambar dapat dibaca siapa pun yang memiliki URL-nya.
 Policy unggah anonim berarti siapa pun yang mengetahui konfigurasi proyek
 dapat mengunggah ke folder tersebut dan berpotensi menghabiskan kuota; gunakan
 proyek khusus, batas ukuran dan pemantauan, atau jangan aktifkan policy ini
 jika risiko tersebut tidak dapat diterima. Jangan pernah memasukkan secret key
-atau service_role key. Konfigurasi dan daftar tema disimpan di localStorage,
-bukan secara rahasia atau tersinkron antarperangkat.
+atau service_role key. Anon key bersifat publik dan terlihat di kode situs.
+Daftar tema disimpan di localStorage, tidak tersinkron antarperangkat.
 
 Menghapus tema dari aplikasi hanya menghapus daftar lokal, bukan file di
 Supabase. Hapus file yang tidak dibutuhkan melalui dashboard Supabase. Export
