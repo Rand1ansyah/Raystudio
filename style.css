@@ -1969,6 +1969,12 @@ body {
 
 /* PRINT STYLES */
 @media print {
+  body {
+    min-height: 0;
+  }
+  body > :not(#previewModal) {
+    display: none !important;
+  }
   body * {
     visibility: hidden;
   }
