@@ -1067,6 +1067,33 @@ function getOverlayPhotoAreas(image, src) {
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   const width = canvas.width;
   const height = canvas.height;
+  let artworkLeft = width;
+  let artworkTop = height;
+  let artworkRight = -1;
+  let artworkBottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (pixels[(y * width + x) * 4 + 3] > 4) {
+        artworkLeft = Math.min(artworkLeft, x);
+        artworkTop = Math.min(artworkTop, y);
+        artworkRight = Math.max(artworkRight, x);
+        artworkBottom = Math.max(artworkBottom, y);
+      }
+    }
+  }
+  // Keep a small margin for antialiased artwork at the crop boundary.
+  const left = Math.max(0, artworkLeft - 2);
+  const top = Math.max(0, artworkTop - 2);
+  const right = Math.min(width, artworkRight + 3);
+  const bottom = Math.min(height, artworkBottom + 3);
+  const bounds = artworkRight < 0
+    ? { x: 0, y: 0, width: 1, height: 1 }
+    : {
+        x: left / width,
+        y: top / height,
+        width: (right - left) / width,
+        height: (bottom - top) / height,
+      };
   const visited = new Uint8Array(width * height);
   const queue = new Uint32Array(width * height);
   const neighbors = new Int32Array(4);
@@ -1140,7 +1167,7 @@ function getOverlayPhotoAreas(image, src) {
     else rows.push([area]);
   }
   const sortedAreas = rows.flatMap((row) => row.sort((a, b) => a.x - b.x));
-  overlayLayoutCache = { src, areas: sortedAreas };
+  overlayLayoutCache = { src, areas: sortedAreas, bounds };
   return sortedAreas;
 }
 
@@ -1177,8 +1204,14 @@ async function renderOverlayPhotobooth(theme, overlay, areas) {
     1,
     4096 / Math.max(overlay.naturalWidth, overlay.naturalHeight),
   );
-  const width = Math.max(1, Math.round(overlay.naturalWidth * scale));
-  const height = Math.max(1, Math.round(overlay.naturalHeight * scale));
+  getOverlayPhotoAreas(overlay, theme.overlayDataUrl);
+  const bounds = overlayLayoutCache.bounds;
+  const originalWidth = overlay.naturalWidth * scale;
+  const originalHeight = overlay.naturalHeight * scale;
+  const offsetX = bounds.x * originalWidth;
+  const offsetY = bounds.y * originalHeight;
+  const width = Math.max(1, Math.round(bounds.width * originalWidth));
+  const height = Math.max(1, Math.round(bounds.height * originalHeight));
   finalOutputCanvas.width = width;
   finalOutputCanvas.height = height;
   const ctx = finalOutputCanvas.getContext("2d");
@@ -1194,10 +1227,10 @@ async function renderOverlayPhotobooth(theme, overlay, areas) {
 
   for (let i = 0; i < areas.length; i++) {
     const area = areas[i];
-    const x = area.x * width;
-    const y = area.y * height;
-    const slotWidth = area.width * width;
-    const slotHeight = area.height * height;
+    const x = area.x * originalWidth - offsetX;
+    const y = area.y * originalHeight - offsetY;
+    const slotWidth = area.width * originalWidth;
+    const slotHeight = area.height * originalHeight;
     if (state.photos[i]) {
       const photo = await loadImage(state.photos[i]);
       drawPhotoCover(ctx, photo, x, y, slotWidth, slotHeight);
@@ -1214,7 +1247,7 @@ async function renderOverlayPhotobooth(theme, overlay, areas) {
       );
     }
   }
-  ctx.drawImage(overlay, 0, 0, width, height);
+  ctx.drawImage(overlay, -offsetX, -offsetY, originalWidth, originalHeight);
   drawFrameStickers(
     ctx,
     state.stickers,

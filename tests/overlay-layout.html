@@ -38,6 +38,31 @@
       assert(app.getOverlayPhotoAreas(emptyImage, "empty-test").length === 0,
         "Transparansi di luar bingkai bukan area foto.");
 
+      const padded = document.createElement("canvas");
+      padded.width = padded.height = 400;
+      const paddedCtx = padded.getContext("2d");
+      paddedCtx.fillRect(40, 50, 320, 300);
+      [80, 170, 260].forEach((y) => paddedCtx.clearRect(80, y, 240, 60));
+      paddedCtx.fillStyle = "rgba(0, 0, 0, 0.01)";
+      paddedCtx.fillRect(0, 0, 1, 1);
+      const paddedImage = await app.loadImage(padded.toDataURL());
+      const paddedAreas = app.getOverlayPhotoAreas(paddedImage, "padded-test");
+      const theme = {
+        overlayDataUrl: "padded-test",
+        bgColor: "#ffffff",
+        textColor: "#000000",
+        accentColor: "#000000",
+      };
+      assert(paddedAreas.length === 3, "Bingkai dengan margin harus memiliki tiga area foto.");
+      await app.renderOverlayPhotobooth(theme, paddedImage, paddedAreas);
+      const output = app.document.getElementById("finalOutputCanvas");
+      assert(output.width === 324 && output.height === 304,
+        "Margin transparan dan noise harus dipangkas tanpa memotong bingkai.");
+      theme.overlayDataUrl = "sample-test";
+      await app.renderOverlayPhotobooth(theme, sample, sampleAreas);
+      assert(output.width === sample.width && output.height === sample.height,
+        "Desain yang memenuhi PNG tidak boleh dipangkas.");
+
       const photo = document.createElement("canvas");
       photo.width = 180;
       photo.height = 120;
@@ -63,7 +88,7 @@
       }
       assert(mismatch.includes("Pilih 4 foto"),
         "Jumlah foto yang tidak sesuai harus menghasilkan pesan yang jelas.");
-      result.textContent = "PASS: tata letak PNG, urutan grid, crop, dan jumlah foto.";
+      result.textContent = "PASS: tata letak PNG, margin, urutan grid, crop, dan jumlah foto.";
       result.dataset.status = "pass";
     } catch (error) {
       result.textContent = `FAIL: ${error.message}`;
