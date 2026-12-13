@@ -2247,3 +2247,35 @@ body {
   opacity: 0.6;
   cursor: wait;
 }
+
+.print-size-info {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+  border-radius: 12px;
+  font-size: 0.85rem;
+}
+.print-size-info h5 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+.print-size-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.print-size-list dt {
+  font-weight: 600;
+}
+.print-size-list dd {
+  margin: 0;
+}
+.print-size-paper {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+.print-size-photos {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}

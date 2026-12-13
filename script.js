@@ -1531,6 +1531,14 @@ async function renderOverlayPhotobooth(theme, overlay, areas) {
     }
   }
   ctx.drawImage(overlay, -offsetX, -offsetY, originalWidth, originalHeight);
+  updatePrintSizeInfo(
+    width,
+    height,
+    areas.map((a) => ({
+      w: a.width * originalWidth,
+      h: a.height * originalHeight,
+    })),
+  );
   drawFrameStickers(
     ctx,
     state.stickers,
@@ -1682,6 +1690,11 @@ async function renderFinalPhotobooth() {
     ctx.drawImage(overlayImg, 0, 0, canvasW, canvasH);
   }
 
+  updatePrintSizeInfo(
+    canvasW,
+    canvasH,
+    Array.from({ length: count }, () => ({ w: slotW, h: slotH })),
+  );
   drawFrameStickers(
     ctx,
     state.stickers,
@@ -1693,6 +1706,77 @@ async function renderFinalPhotobooth() {
     gap,
     rows,
   );
+}
+
+const PRINT_LONG_SIDE_MM = 152.4;
+const PAPER_SIZES = [
+  { name: "2×6 in (strip photobooth)", w: 50.8, h: 152.4 },
+  { name: "3R / 3,5×5 in", w: 88.9, h: 127 },
+  { name: "4R / 4×6 in", w: 101.6, h: 152.4 },
+  { name: "5R / 5×7 in", w: 127, h: 177.8 },
+  { name: "A5", w: 148, h: 210 },
+  { name: "A4", w: 210, h: 297 },
+];
+
+function formatSize(wMm, hMm) {
+  return `${(wMm / 10).toFixed(1)} × ${(hMm / 10).toFixed(1)} cm (${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in)`;
+}
+
+// Ukuran cetak mengikuti tombol Cetak Langsung: sisi terpanjang 6 inci.
+function updatePrintSizeInfo(width, height, slots) {
+  const list = document.getElementById("printSizeList");
+  if (!list) return;
+  const mmPerPx = PRINT_LONG_SIDE_MM / Math.max(width, height);
+  const pageW = width * mmPerPx;
+  const pageH = height * mmPerPx;
+  const dpi = Math.round(25.4 / mmPerPx);
+  const rows = [
+    ["Ukuran hasil cetak", formatSize(pageW, pageH)],
+    ["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`],
+  ];
+  list.replaceChildren();
+  for (const [label, value] of rows) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    list.append(dt, dd);
+  }
+
+  const ratio = Math.min(pageW, pageH) / Math.max(pageW, pageH);
+  const match = PAPER_SIZES.find((paper) => {
+    const paperRatio = Math.min(paper.w, paper.h) / Math.max(paper.w, paper.h);
+    return Math.abs(paperRatio - ratio) / paperRatio < 0.04;
+  });
+  const fitting = PAPER_SIZES.find(
+    (paper) =>
+      Math.min(paper.w, paper.h) >= Math.min(pageW, pageH) - 0.5 &&
+      Math.max(paper.w, paper.h) >= Math.max(pageW, pageH) - 0.5,
+  );
+  const paperEl = document.getElementById("printSizePaper");
+  if (match) {
+    paperEl.textContent = `Kertas yang disarankan: ${match.name}.`;
+    if (match.w === 50.8) {
+      paperEl.textContent += " Bisa juga 2 strip sekaligus di kertas 4R / 4×6 in lalu digunting.";
+    }
+  } else if (fitting) {
+    paperEl.textContent = `Rasio tidak standar. Gunakan kertas ${fitting.name} atau lebih besar, lalu gunting sesuai ukuran di atas.`;
+  } else {
+    paperEl.textContent = "Rasio tidak standar. Gunakan kertas kustom sesuai ukuran di atas.";
+  }
+
+  const photosEl = document.getElementById("printSizePhotos");
+  photosEl.replaceChildren();
+  const sizes = slots.map((slot) => formatSize(slot.w * mmPerPx, slot.h * mmPerPx));
+  const allSame = sizes.every((size) => size === sizes[0]);
+  const entries = allSame
+    ? [`${slots.length} foto, masing-masing ${sizes[0]}`]
+    : sizes.map((size, index) => `Foto ${index + 1}: ${size}`);
+  for (const text of entries) {
+    const li = document.createElement("li");
+    li.textContent = text;
+    photosEl.appendChild(li);
+  }
 }
 
 function schedulePreviewRender() {
