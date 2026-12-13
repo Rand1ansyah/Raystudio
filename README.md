@@ -49,16 +49,16 @@ Supabase. Hapus file yang tidak dibutuhkan melalui dashboard Supabase. Export
 JSON hanya menyimpan URL PNG Supabase; gambar tetap membutuhkan bucket publik
 dan koneksi internet pada perangkat tujuan.
 
-## Tema bersama antarperangkat (PIN admin)
+## Tema bersama antarperangkat (password admin)
 
 Tema dengan penyimpanan **Supabase** disimpan di tabel `themes` dan dimuat
 otomatis di semua perangkat. Menambah atau menghapus tema bersama memerlukan
-PIN admin yang diperiksa di database (hash bcrypt, bukan di kode situs).
+password admin yang diperiksa di database (hash bcrypt, bukan di kode situs).
 
-1. Buka [supabase/themes.sql](supabase/themes.sql), ganti `GANTI_PIN_ANDA`,
-   lalu jalankan di Supabase SQL Editor. Jalankan ulang dengan PIN baru untuk
-   mengganti PIN.
-2. Tema dengan pilihan **Perangkat ini saja** tetap lokal dan tanpa PIN.
+1. Buka [supabase/themes.sql](supabase/themes.sql), ganti `GANTI_PASSWORD_ANDA`,
+   lalu jalankan di Supabase SQL Editor. Jalankan ulang dengan password baru untuk
+   mengganti password.
+2. Tema dengan pilihan **Perangkat ini saja** tetap lokal dan tanpa password.
 
-PIN hanya melindungi tabel `themes`. Policy unggah anonim ke bucket Storage
+Password hanya melindungi tabel `themes`. Policy unggah anonim ke bucket Storage
 tetap terbuka untuk folder `frames/`.

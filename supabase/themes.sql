@@ -1,4 +1,4 @@
--- Jalankan di Supabase SQL Editor. Ganti GANTI_PIN_ANDA sebelum menjalankan.
+-- Jalankan di Supabase SQL Editor. Ganti GANTI_PASSWORD_ANDA sebelum menjalankan.
 
 create table if not exists public.themes (
   id text primary key,
@@ -18,13 +18,13 @@ drop policy if exists "Tema dapat dibaca publik" on public.themes;
 create policy "Tema dapat dibaca publik" on public.themes
   for select to anon using (true);
 
--- Tidak ada policy tulis: perubahan hanya lewat fungsi di bawah yang memeriksa PIN.
+-- Tidak ada policy tulis: perubahan hanya lewat fungsi di bawah yang memeriksa password.
 grant select on public.themes to anon;
 revoke all on public.admin_settings from anon, authenticated;
 revoke insert, update, delete on public.themes from anon, authenticated;
 
 insert into public.admin_settings (id, pin_hash)
-values (1, extensions.crypt('GANTI_PIN_ANDA', extensions.gen_salt('bf')))
+values (1, extensions.crypt('GANTI_PASSWORD_ANDA', extensions.gen_salt('bf')))
 on conflict (id) do update set pin_hash = excluded.pin_hash;
 
 create or replace function public.admin_pin_ok(p_pin text)
@@ -54,7 +54,7 @@ set search_path = public, extensions
 as $$
 begin
   if not public.admin_pin_ok(p_pin) then
-    raise exception 'PIN admin salah';
+    raise exception 'Password admin salah';
   end if;
 end;
 $$;
@@ -67,7 +67,7 @@ set search_path = public, extensions
 as $$
 begin
   if not public.admin_pin_ok(p_pin) then
-    raise exception 'PIN admin salah';
+    raise exception 'Password admin salah';
   end if;
   insert into public.themes (id, data)
   values (p_theme->>'id', p_theme)
@@ -83,7 +83,7 @@ set search_path = public, extensions
 as $$
 begin
   if not public.admin_pin_ok(p_pin) then
-    raise exception 'PIN admin salah';
+    raise exception 'Password admin salah';
   end if;
   delete from public.themes where id = p_id;
 end;

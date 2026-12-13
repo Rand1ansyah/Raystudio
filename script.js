@@ -666,8 +666,8 @@ async function syncRemoteThemes() {
 
 async function runAdminAction(rpcName, buildBody) {
   if (!adminPin) {
-    const entered = window.prompt("Masukkan PIN admin:");
-    if (!entered) throw new Error("PIN admin diperlukan.");
+    const entered = window.prompt("Masukkan password admin:");
+    if (!entered) throw new Error("Password admin diperlukan.");
     adminPin = entered;
   }
   try {
@@ -676,7 +676,7 @@ async function runAdminAction(rpcName, buildBody) {
       body: JSON.stringify(buildBody(adminPin)),
     });
   } catch (error) {
-    if (/PIN admin salah/.test(error.message)) adminPin = "";
+    if (/Password admin salah/.test(error.message)) adminPin = "";
     throw error;
   }
 }
