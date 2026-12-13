@@ -143,6 +143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderSavedThemesList();
   setPhotoCount(3, "strip");
   bindEvents();
+  initPrintPaperSelect();
   syncRemoteThemes();
   startRemoteThemePolling();
   const enterApp = () => {
@@ -1698,31 +1699,95 @@ async function renderFinalPhotobooth() {
 }
 
 const PRINT_LONG_SIDE_MM = 152.4;
+const PRINT_PAPER_STORAGE_KEY = "raystudio_print_paper";
 const PAPER_SIZES = [
   { name: "2×6 in (strip photobooth)", w: 50.8, h: 152.4 },
   { name: "3R / 3,5×5 in", w: 88.9, h: 127 },
   { name: "4R / 4×6 in", w: 101.6, h: 152.4 },
   { name: "5R / 5×7 in", w: 127, h: 177.8 },
+  { name: "6R / 6×8 in", w: 152.4, h: 203.2 },
+  { name: "8R / 8×10 in", w: 203.2, h: 254 },
+  { name: "A6", w: 105, h: 148 },
   { name: "A5", w: 148, h: 210 },
   { name: "A4", w: 210, h: 297 },
 ];
+let printCanvasSize = null;
 
 function formatSize(wMm, hMm) {
   return `${(wMm / 10).toFixed(1)} × ${(hMm / 10).toFixed(1)} cm (${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in)`;
 }
 
-// Ukuran cetak mengikuti tombol Cetak Langsung: sisi terpanjang 6 inci.
+function getSelectedPaper() {
+  const value = document.getElementById("printPaperSelect")?.value;
+  return PAPER_SIZES[Number(value)] || null;
+}
+
+// Menghitung ukuran halaman cetak dan ukuran gambar di atas kertas.
+// Kertas diputar mengikuti orientasi hasil, gambar dibuat muat tanpa terpotong.
+function getPrintLayout(width, height) {
+  const paper = getSelectedPaper();
+  if (!paper) {
+    const mmPerPx = PRINT_LONG_SIDE_MM / Math.max(width, height);
+    return {
+      paper: null,
+      pageW: width * mmPerPx,
+      pageH: height * mmPerPx,
+      imageW: width * mmPerPx,
+      imageH: height * mmPerPx,
+      mmPerPx,
+    };
+  }
+  const portrait = height >= width;
+  const pageW = portrait ? Math.min(paper.w, paper.h) : Math.max(paper.w, paper.h);
+  const pageH = portrait ? Math.max(paper.w, paper.h) : Math.min(paper.w, paper.h);
+  const mmPerPx = Math.min(pageW / width, pageH / height);
+  return {
+    paper,
+    pageW,
+    pageH,
+    imageW: width * mmPerPx,
+    imageH: height * mmPerPx,
+    mmPerPx,
+  };
+}
+
+function initPrintPaperSelect() {
+  const select = document.getElementById("printPaperSelect");
+  select.add(new Option("Otomatis (ikuti hasil, sisi panjang 6 in)", "auto"));
+  PAPER_SIZES.forEach((paper, index) =>
+    select.add(new Option(paper.name, String(index))),
+  );
+  const saved = localStorage.getItem(PRINT_PAPER_STORAGE_KEY);
+  if (saved && [...select.options].some((o) => o.value === saved)) {
+    select.value = saved;
+  }
+  select.addEventListener("change", () => {
+    localStorage.setItem(PRINT_PAPER_STORAGE_KEY, select.value);
+    renderPrintSizeInfo();
+  });
+}
+
 function updatePrintSizeInfo(width, height) {
+  printCanvasSize = { width, height };
+  renderPrintSizeInfo();
+}
+
+function renderPrintSizeInfo() {
   const list = document.getElementById("printSizeList");
-  if (!list) return;
-  const mmPerPx = PRINT_LONG_SIDE_MM / Math.max(width, height);
-  const pageW = width * mmPerPx;
-  const pageH = height * mmPerPx;
-  const dpi = Math.round(25.4 / mmPerPx);
-  const rows = [
-    ["Ukuran hasil cetak", formatSize(pageW, pageH)],
-    ["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`],
-  ];
+  if (!list || !printCanvasSize) return;
+  const { width, height } = printCanvasSize;
+  const layout = getPrintLayout(width, height);
+  const dpi = Math.round(25.4 / layout.mmPerPx);
+  const rows = layout.paper
+    ? [
+        ["Ukuran kertas", formatSize(layout.pageW, layout.pageH)],
+        ["Ukuran foto di kertas", formatSize(layout.imageW, layout.imageH)],
+        ["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`],
+      ]
+    : [
+        ["Ukuran hasil cetak", formatSize(layout.pageW, layout.pageH)],
+        ["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`],
+      ];
   list.replaceChildren();
   for (const [label, value] of rows) {
     const dt = document.createElement("dt");
@@ -1732,17 +1797,31 @@ function updatePrintSizeInfo(width, height) {
     list.append(dt, dd);
   }
 
-  const ratio = Math.min(pageW, pageH) / Math.max(pageW, pageH);
+  const paperEl = document.getElementById("printSizePaper");
+  if (layout.paper) {
+    const spareW = layout.pageW - layout.imageW;
+    const spareH = layout.pageH - layout.imageH;
+    const notes = [];
+    if (Math.max(spareW, spareH) > 1) {
+      notes.push(
+        "Rasio berbeda dengan kertas, sisa area akan putih (foto tidak terpotong).",
+      );
+    }
+    if (dpi < 150) notes.push("Resolusi rendah, hasil cetak bisa kurang tajam.");
+    paperEl.textContent = notes.join(" ") || "Foto pas memenuhi kertas.";
+    return;
+  }
+
+  const ratio = Math.min(layout.pageW, layout.pageH) / Math.max(layout.pageW, layout.pageH);
   const match = PAPER_SIZES.find((paper) => {
     const paperRatio = Math.min(paper.w, paper.h) / Math.max(paper.w, paper.h);
     return Math.abs(paperRatio - ratio) / paperRatio < 0.04;
   });
   const fitting = PAPER_SIZES.find(
     (paper) =>
-      Math.min(paper.w, paper.h) >= Math.min(pageW, pageH) - 0.5 &&
-      Math.max(paper.w, paper.h) >= Math.max(pageW, pageH) - 0.5,
+      Math.min(paper.w, paper.h) >= Math.min(layout.pageW, layout.pageH) - 0.5 &&
+      Math.max(paper.w, paper.h) >= Math.max(layout.pageW, layout.pageH) - 0.5,
   );
-  const paperEl = document.getElementById("printSizePaper");
   if (match) {
     paperEl.textContent = `Kertas yang disarankan: ${match.name}.`;
     if (match.w === 50.8) {
@@ -2453,12 +2532,9 @@ function bindEvents() {
   });
 
   document.getElementById("btnPrintResult").addEventListener("click", () => {
-    // Ukuran kertas mengikuti rasio hasil photobooth (sisi panjang 6 inci).
     const { width, height } = finalOutputCanvas;
     if (!width || !height) return;
-    const longSide = 152.4;
-    const w = width >= height ? longSide : (longSide * width) / height;
-    const h = width >= height ? (longSide * height) / width : longSide;
+    const { pageW: w, pageH: h } = getPrintLayout(width, height);
     const pageStyle = document.createElement("style");
     pageStyle.textContent = `@page { size: ${w.toFixed(1)}mm ${h.toFixed(1)}mm; margin: 0; }`;
     document.head.appendChild(pageStyle);

@@ -1983,6 +1983,7 @@ body {
     height: 100%;
     max-width: none;
     max-height: none;
+    object-fit: contain;
   }
 }
 
@@ -2274,4 +2275,18 @@ body {
 .print-size-paper {
   margin: 8px 0 0;
   font-weight: 600;
+}
+
+.print-paper-label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.print-paper-select {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  font-size: 0.9rem;
 }
