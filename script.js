@@ -143,6 +143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderSavedThemesList();
   setPhotoCount(3, "strip");
   bindEvents();
+  syncRemoteThemes();
   document.getElementById("btnEnterApp").addEventListener("click", async () => {
     document.getElementById("welcomeScreen").classList.add("hidden");
     document.body.classList.remove("welcome-active");
@@ -611,8 +612,73 @@ function loadThemes() {
 }
 
 function saveCustomThemes() {
-  const customOnly = state.themes.filter((t) => !t.builtin);
+  const customOnly = state.themes.filter((t) => !t.builtin && !t.remote);
   localStorage.setItem(STORAGE_KEY_THEMES, JSON.stringify(customOnly));
+}
+
+let adminPin = "";
+
+async function supabaseRequest(path, options = {}) {
+  const { url, key } = getSupabaseSettings();
+  const response = await fetch(`${url}${path}`, {
+    ...options,
+    headers: {
+      apikey: key,
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+  if (!response.ok) {
+    let message = `Permintaan gagal (${response.status})`;
+    try {
+      message = (await response.json()).message || message;
+    } catch {}
+    throw new Error(message);
+  }
+  return response;
+}
+
+async function syncRemoteThemes() {
+  try {
+    const response = await supabaseRequest(
+      "/rest/v1/themes?select=data&order=created_at.asc",
+    );
+    const rows = await response.json();
+    const remoteThemes = rows
+      .map((row) => row.data)
+      .filter((t) => t?.id && t.name && t.bgColor)
+      .map((t) => ({ ...t, builtin: false, remote: true }));
+    const remoteIds = new Set(remoteThemes.map((t) => t.id));
+    state.themes = [
+      ...state.themes.filter((t) => !t.remote && !remoteIds.has(t.id)),
+      ...remoteThemes,
+    ];
+    if (!state.themes.some((t) => t.id === state.selectedThemeId)) {
+      state.selectedThemeId = DEFAULT_THEMES[0].id;
+    }
+    renderThemeSelector();
+    renderSavedThemesList();
+  } catch (error) {
+    console.warn("Tema bersama tidak dapat dimuat:", error);
+  }
+}
+
+async function runAdminAction(rpcName, buildBody) {
+  if (!adminPin) {
+    const entered = window.prompt("Masukkan PIN admin:");
+    if (!entered) throw new Error("PIN admin diperlukan.");
+    adminPin = entered;
+  }
+  try {
+    await supabaseRequest(`/rest/v1/rpc/${rpcName}`, {
+      method: "POST",
+      body: JSON.stringify(buildBody(adminPin)),
+    });
+  } catch (error) {
+    if (/PIN admin salah/.test(error.message)) adminPin = "";
+    throw error;
+  }
 }
 
 function getActiveTheme() {
@@ -766,7 +832,7 @@ function renderSavedThemesList() {
       <span class="theme-swatch" style="background:${theme.bgColor}; border-color:${theme.accentColor}"></span>
       <div>
         <strong>${escapeHtml(theme.name)}</strong>
-        <div style="font-size:0.72rem;color:#94a3b8">${theme.builtin ? "Bawaan Studio" : "Tema Kustom"}</div>
+        <div style="font-size:0.72rem;color:#94a3b8">${theme.builtin ? "Bawaan Studio" : theme.remote ? "Tema Bersama (semua perangkat)" : "Tema di perangkat ini"}</div>
       </div>
     `;
 
@@ -778,13 +844,25 @@ function renderSavedThemesList() {
       delBtn.className = "btn btn-danger";
       delBtn.style.padding = "5px 9px";
       delBtn.textContent = "Hapus";
-      delBtn.addEventListener("click", () => {
+      delBtn.addEventListener("click", async () => {
         if (
           !window.confirm(
             `Hapus tema "${theme.name}"? Tindakan ini tidak dapat dibatalkan.`,
           )
         ) {
           return;
+        }
+
+        if (theme.remote) {
+          try {
+            await runAdminAction("admin_delete_theme", (p_pin) => ({
+              p_pin,
+              p_id: theme.id,
+            }));
+          } catch (error) {
+            window.alert(`Gagal menghapus tema: ${error.message}`);
+            return;
+          }
         }
 
         state.themes = state.themes.filter((t) => t.id !== theme.id);
@@ -1966,10 +2044,14 @@ function bindEvents() {
       try {
         const logoDataUrl = await fileToDataUrl(logoFile);
         let overlayDataUrl;
-        if (themeStorage.value === "supabase") {
+        const shared = themeStorage.value === "supabase";
+        if (shared) {
           settings = getSupabaseSettings();
-          uploaded = await uploadThemePng(overlayFile, settings);
-          overlayDataUrl = uploaded.publicUrl;
+          await runAdminAction("admin_check_pin", (p_pin) => ({ p_pin }));
+          if (overlayFile) {
+            uploaded = await uploadThemePng(overlayFile, settings);
+            overlayDataUrl = uploaded.publicUrl;
+          }
         } else {
           overlayDataUrl = await fileToDataUrl(overlayFile);
         }
@@ -1984,9 +2066,17 @@ function bindEvents() {
           overlayDataUrl,
           builtin: false,
         };
-        const customThemes = [...state.themes.filter((t) => !t.builtin), newTheme];
-        localStorage.setItem(STORAGE_KEY_THEMES, JSON.stringify(customThemes));
-        state.themes.push(newTheme);
+        if (shared) {
+          await runAdminAction("admin_save_theme", (p_pin) => ({
+            p_pin,
+            p_theme: newTheme,
+          }));
+          newTheme.remote = true;
+          state.themes.push(newTheme);
+        } else {
+          state.themes.push(newTheme);
+          saveCustomThemes();
+        }
         selectTheme(newTheme);
         renderSavedThemesList();
         e.target.reset();

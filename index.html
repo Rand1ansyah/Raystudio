@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Raystudio Photobooth — Mirrorless / APS-C (3:2)</title>
     <link rel="icon" href="raystudio-logo.jpg" type="image/jpeg" />
-    <link rel="stylesheet" href="style.css?v=20261213-7" />
+    <link rel="stylesheet" href="style.css?v=20261213-8" />
   </head>
   <body class="welcome-active">
     <section
@@ -495,13 +495,13 @@
             <div class="form-group">
               <label for="themeStorage">Penyimpanan Bingkai PNG:</label>
               <select id="themeStorage">
-                <option value="supabase">Supabase Storage</option>
-                <option value="local">Perangkat ini</option>
+                <option value="supabase">Supabase (semua perangkat, PIN admin)</option>
+                <option value="local">Perangkat ini saja</option>
               </select>
               <small>
-                Bingkai PNG diunggah otomatis ke Supabase. Daftar tema hanya
-                tersimpan di perangkat ini; menghapus tema tidak menghapus file
-                di Supabase.
+                Supabase Storage: tema muncul di semua perangkat dan memerlukan PIN
+                admin. Perangkat ini: tema hanya tersimpan di browser ini. Menghapus
+                tema tidak menghapus file PNG di Supabase.
               </small>
             </div>
             <p id="themeUploadStatus" class="theme-upload-status" role="status" aria-live="polite"></p>
@@ -848,6 +848,6 @@
       </div>
     </div>
 
-    <script src="script.js?v=20261213-7"></script>
+    <script src="script.js?v=20261213-8"></script>
   </body>
 </html>
