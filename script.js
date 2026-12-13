@@ -705,6 +705,19 @@ function getActiveTheme() {
   );
 }
 
+// Tema PNG menentukan jumlah foto sesuai jumlah area transparannya.
+function applyThemePhotoCount(theme) {
+  const count = getThemePhotoCount(theme);
+  const note = document.getElementById("templateAutoNote");
+  if (!count || count > 8) {
+    note.hidden = true;
+    return;
+  }
+  if (count !== state.photoCount) setPhotoCount(count);
+  note.textContent = `Jumlah foto otomatis ${count} mengikuti tema "${theme.name}".`;
+  note.hidden = false;
+}
+
 function selectTheme(theme) {
   state.selectedThemeId = theme.id;
   state.backgroundColor = theme.bgColor;
@@ -712,6 +725,7 @@ function selectTheme(theme) {
   state.fontColor = theme.textColor;
   fontColorInput.value = theme.textColor;
   syncDecorationColorSwatches();
+  applyThemePhotoCount(theme);
   renderThemeSelector();
   schedulePreviewRender();
 }
@@ -746,6 +760,11 @@ async function detectThemePhotoCounts() {
     }
   }
   themePhotoCountPending = false;
+  const active = getActiveTheme();
+  if (active?.overlayDataUrl && missing.includes(active.overlayDataUrl)) {
+    applyThemePhotoCount(active);
+    schedulePreviewRender();
+  }
   renderThemeSelector();
 }
 
