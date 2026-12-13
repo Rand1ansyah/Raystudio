@@ -2024,6 +2024,31 @@ function bindEvents() {
   const themeStorage = document.getElementById("themeStorage");
   const themeUploadStatus = document.getElementById("themeUploadStatus");
 
+  let overlayPreviewUrl = null;
+  function updateOverlayUploadPreview() {
+    const file = document.getElementById("themeOverlayUpload").files[0];
+    const box = document.getElementById("overlayUploadPreview");
+    if (overlayPreviewUrl) URL.revokeObjectURL(overlayPreviewUrl);
+    overlayPreviewUrl = null;
+    if (!file) {
+      box.hidden = true;
+      return;
+    }
+    overlayPreviewUrl = URL.createObjectURL(file);
+    const img = document.getElementById("overlayUploadPreviewImg");
+    img.onload = () => {
+      document.getElementById("overlayUploadMeta").textContent =
+        `${img.naturalWidth} × ${img.naturalHeight} px • ${(file.size / 1024).toFixed(0)} KB`;
+    };
+    img.src = overlayPreviewUrl;
+    document.getElementById("overlayUploadName").textContent = file.name;
+    document.getElementById("overlayUploadMeta").textContent = "";
+    box.hidden = false;
+  }
+  document
+    .getElementById("themeOverlayUpload")
+    .addEventListener("change", updateOverlayUploadPreview);
+
   // Simpan Tema Baru
   document
     .getElementById("formAddTheme")
@@ -2081,6 +2106,7 @@ function bindEvents() {
         selectTheme(newTheme);
         renderSavedThemesList();
         e.target.reset();
+        updateOverlayUploadPreview();
         themeUploadStatus.textContent = `Tema "${name}" berhasil ditambahkan.`;
       } catch (error) {
         console.error("Gagal menyimpan tema:", error);

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Raystudio Photobooth — Mirrorless / APS-C (3:2)</title>
     <link rel="icon" href="raystudio-logo.jpg" type="image/jpeg" />
-    <link rel="stylesheet" href="style.css?v=20261213-11" />
+    <link rel="stylesheet" href="style.css?v=20261213-12" />
   </head>
   <body class="welcome-active">
     <section
@@ -464,30 +464,16 @@
               >
               <input type="file" id="themeOverlayUpload" accept="image/png" />
               <small>
-                Overlay menutupi seluruh hasil cetakan. Contoh ini untuk strip
-                vertikal 3 foto.
+                Overlay menutupi seluruh hasil cetakan. Pratinjau file yang dipilih
+                tampil di bawah.
               </small>
-              <div class="overlay-example">
+              <div class="overlay-example" id="overlayUploadPreview" hidden>
                 <div class="overlay-example-preview">
-                  <img
-                    src="sample-transparent-frame.png"
-                    alt="Pratinjau contoh bingkai PNG transparan untuk strip tiga foto"
-                    loading="lazy"
-                  />
+                  <img id="overlayUploadPreviewImg" alt="Pratinjau file bingkai yang akan diunggah" />
                 </div>
                 <div class="overlay-example-content">
-                  <strong>Contoh Bingkai Transparan</strong>
-                  <small>
-                    Area tengah transparan agar foto tetap terlihat. Unduh
-                    contoh lalu pilih melalui tombol unggah di atas.
-                  </small>
-                  <a
-                    class="btn btn-secondary overlay-example-download"
-                    href="sample-transparent-frame.png"
-                    download="raystudio-contoh-bingkai-3-foto.png"
-                  >
-                    ⬇ Unduh PNG Contoh
-                  </a>
+                  <strong id="overlayUploadName"></strong>
+                  <small id="overlayUploadMeta"></small>
                 </div>
               </div>
             </div>
@@ -848,6 +834,6 @@
       </div>
     </div>
 
-    <script src="script.js?v=20261213-11"></script>
+    <script src="script.js?v=20261213-12"></script>
   </body>
 </html>

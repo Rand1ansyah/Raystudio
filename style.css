@@ -2113,3 +2113,7 @@ body {
   border: 0;
   background: transparent;
 }
+
+.overlay-example[hidden] {
+  display: none;
+}
