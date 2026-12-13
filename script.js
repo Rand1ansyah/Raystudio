@@ -146,7 +146,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btnEnterApp").addEventListener("click", async () => {
     document.getElementById("welcomeScreen").classList.add("hidden");
     document.body.classList.remove("welcome-active");
-    await initCameraSystem();
   });
 });
 
@@ -385,7 +384,7 @@ function stopCamera() {
   simCanvas.classList.add("hidden");
   chkSimMode.checked = false;
   cameraStatusText.textContent =
-    "Kamera ditutup. Tekan Muat Ulang Kamera untuk menyambungkan kembali.";
+    "Kamera ditutup. Tekan Buka Kamera untuk menyambungkan kembali.";
   cameraPlaceholder.classList.remove("hidden");
   btnCloseCamera.disabled = true;
 }
@@ -1700,6 +1699,26 @@ function bindEvents() {
     .getElementById("btnRefreshCam")
     .addEventListener("click", initCameraSystem);
   btnCloseCamera.addEventListener("click", stopCamera);
+  const btnOpenCamera = document.getElementById("btnOpenCamera");
+  const btnOpenCameraPlaceholder = document.getElementById(
+    "btnOpenCameraPlaceholder",
+  );
+  const openCamera = async () => {
+    btnOpenCamera.disabled = true;
+    btnOpenCameraPlaceholder.disabled = true;
+    cameraStatusText.textContent = "Menghubungkan ke kamera...";
+    await initCameraSystem();
+  };
+  btnOpenCamera.addEventListener("click", openCamera);
+  btnOpenCameraPlaceholder.addEventListener("click", openCamera);
+  new MutationObserver(() => {
+    const closed = !cameraPlaceholder.classList.contains("hidden");
+    btnOpenCamera.disabled = !closed;
+    btnOpenCameraPlaceholder.disabled = !closed;
+  }).observe(cameraPlaceholder, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
 
   btnFullscreenCamera.addEventListener("click", async () => {
     cameraFullscreenStatus.textContent = "";

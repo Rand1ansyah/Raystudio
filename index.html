@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Raystudio Photobooth — Mirrorless / APS-C (3:2)</title>
     <link rel="icon" href="raystudio-logo.jpg" type="image/jpeg" />
-    <link rel="stylesheet" href="style.css?v=20261213-6" />
+    <link rel="stylesheet" href="style.css?v=20261213-7" />
   </head>
   <body class="welcome-active">
     <section
@@ -103,7 +103,7 @@
             <div class="camera-select-group">
               <label for="cameraSelect">Input Kamera:</label>
               <select id="cameraSelect">
-                <option value="">Memuat kamera...</option>
+                <option value="">Kamera belum dibuka</option>
               </select>
               <button
                 id="btnRefreshCam"
@@ -112,6 +112,13 @@
                 type="button"
               >
                 🔄
+              </button>
+              <button
+                id="btnOpenCamera"
+                class="btn btn-primary"
+                type="button"
+              >
+                Buka Kamera
               </button>
               <button
                 id="btnCloseCamera"
@@ -180,7 +187,10 @@
 
               <!-- Camera Error / Permission Message -->
               <div class="camera-placeholder" id="cameraPlaceholder">
-                <p id="cameraStatusText">Menghubungkan ke kamera...</p>
+                <p id="cameraStatusText">Kamera belum dibuka. Tekan Buka Kamera untuk memulai.</p>
+                <button id="btnOpenCameraPlaceholder" class="btn btn-primary" type="button">
+                  Buka Kamera
+                </button>
                 <button id="btnEnableSimFallback" class="btn btn-secondary">
                   Gunakan Mode Simulasi Studio
                 </button>
@@ -838,6 +848,6 @@
       </div>
     </div>
 
-    <script src="script.js?v=20261213-6"></script>
+    <script src="script.js?v=20261213-7"></script>
   </body>
 </html>
