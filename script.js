@@ -2252,6 +2252,18 @@ function bindEvents() {
   });
 
   document.getElementById("btnPrintResult").addEventListener("click", () => {
+    // Ukuran kertas mengikuti rasio hasil photobooth (sisi panjang 6 inci).
+    const { width, height } = finalOutputCanvas;
+    if (!width || !height) return;
+    const longSide = 152.4;
+    const w = width >= height ? longSide : (longSide * width) / height;
+    const h = width >= height ? (longSide * height) / width : longSide;
+    const pageStyle = document.createElement("style");
+    pageStyle.textContent = `@page { size: ${w.toFixed(1)}mm ${h.toFixed(1)}mm; margin: 0; }`;
+    document.head.appendChild(pageStyle);
+    window.addEventListener("afterprint", () => pageStyle.remove(), {
+      once: true,
+    });
     window.print();
   });
 }
