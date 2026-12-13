@@ -1711,6 +1711,7 @@ const PAPER_SIZES = [
   { name: "A5", w: 148, h: 210 },
   { name: "A4", w: 210, h: 297 },
   { name: "Kartu Pokémon (63,5 × 88,5 mm)", w: 63.5, h: 88.5, cmDecimals: 2 },
+  { name: "Plastik hologram (58 × 87 mm)", w: 58, h: 87 },
 ];
 let printCanvasSize = null;
 
