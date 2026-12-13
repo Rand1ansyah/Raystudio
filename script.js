@@ -755,6 +755,7 @@ function renderThemeCards(grid, closeOnSelect = false) {
 
     print.append(brand, photos, footer);
     if (theme.overlayDataUrl) {
+      print.classList.add("has-overlay");
       const overlay = document.createElement("img");
       overlay.className = "theme-preview-overlay";
       overlay.src = theme.overlayDataUrl;

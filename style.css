@@ -2086,3 +2086,30 @@ body {
 #btnConfirmThemePicker {
   width: 100%;
 }
+
+.theme-preview-print.has-overlay {
+  padding: 0;
+  gap: 0;
+  background: #fff;
+  border: 0;
+}
+
+.theme-preview-print.has-overlay::after,
+.theme-preview-print.has-overlay::before {
+  display: none;
+}
+
+.theme-preview-print.has-overlay .theme-preview-brand,
+.theme-preview-print.has-overlay .theme-preview-footer {
+  display: none;
+}
+
+.theme-preview-print.has-overlay .theme-preview-photos {
+  gap: 0;
+  background: #fff;
+}
+
+.theme-preview-print.has-overlay .theme-preview-photo {
+  border: 0;
+  background: transparent;
+}
