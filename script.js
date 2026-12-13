@@ -1050,9 +1050,195 @@ function drawFrameStickers(
 // =========================================================
 // RENDERING CETAKAN AKHIR (HTML5 CANVAS RESOLUSI TINGGI)
 // =========================================================
+let overlayLayoutCache = null;
+
+function getOverlayPhotoAreas(image, src) {
+  if (overlayLayoutCache?.src === src) return overlayLayoutCache.areas;
+
+  const scale = Math.min(
+    1,
+    1024 / Math.max(image.naturalWidth, image.naturalHeight),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  const width = canvas.width;
+  const height = canvas.height;
+  const visited = new Uint8Array(width * height);
+  const queue = new Uint32Array(width * height);
+  const neighbors = new Int32Array(4);
+  const areas = [];
+
+  for (let start = 0; start < visited.length; start++) {
+    if (visited[start] || pixels[start * 4 + 3] > 32) continue;
+    let head = 0;
+    let tail = 0;
+    let minX = width;
+    let minY = height;
+    let maxX = 0;
+    let maxY = 0;
+    let touchesEdge = false;
+    queue[tail++] = start;
+    visited[start] = 1;
+
+    while (head < tail) {
+      const position = queue[head++];
+      const x = position % width;
+      const y = Math.floor(position / width);
+      minX = Math.min(minX, x);
+      minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x);
+      maxY = Math.max(maxY, y);
+      if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+        touchesEdge = true;
+      }
+
+      neighbors[0] = x > 0 ? position - 1 : -1;
+      neighbors[1] = x < width - 1 ? position + 1 : -1;
+      neighbors[2] = y > 0 ? position - width : -1;
+      neighbors[3] = y < height - 1 ? position + width : -1;
+      for (const neighbor of neighbors) {
+        if (neighbor >= 0 && !visited[neighbor] && pixels[neighbor * 4 + 3] <= 32) {
+          visited[neighbor] = 1;
+          queue[tail++] = neighbor;
+        }
+      }
+    }
+
+    // Exclude the transparent exterior, thin decorative gaps, and outlines.
+    const areaWidth = maxX - minX + 1;
+    const areaHeight = maxY - minY + 1;
+    if (
+      !touchesEdge &&
+      tail >= width * height * 0.005 &&
+      areaWidth >= width * 0.06 &&
+      areaHeight >= height * 0.06 &&
+      tail >= areaWidth * areaHeight * 0.45
+    ) {
+      areas.push({
+        x: minX / width,
+        y: minY / height,
+        width: areaWidth / width,
+        height: areaHeight / height,
+      });
+    }
+  }
+
+  areas.sort((a, b) => a.y - b.y);
+  const rows = [];
+  for (const area of areas) {
+    const row = rows.find((items) =>
+      items.some((item) =>
+        Math.min(item.y + item.height, area.y + area.height) -
+          Math.max(item.y, area.y) > Math.min(item.height, area.height) / 2
+      )
+    );
+    if (row) row.push(area);
+    else rows.push([area]);
+  }
+  const sortedAreas = rows.flatMap((row) => row.sort((a, b) => a.x - b.x));
+  overlayLayoutCache = { src, areas: sortedAreas };
+  return sortedAreas;
+}
+
+function drawPhotoCover(ctx, image, x, y, width, height) {
+  const scale = Math.max(width / image.width, height / image.height);
+  const sourceWidth = width / scale;
+  const sourceHeight = height / scale;
+  ctx.drawImage(
+    image,
+    (image.width - sourceWidth) / 2,
+    (image.height - sourceHeight) / 2,
+    sourceWidth,
+    sourceHeight,
+    x,
+    y,
+    width,
+    height,
+  );
+}
+
+async function renderOverlayPhotobooth(theme, overlay, areas) {
+  if (areas.length > 8) {
+    throw new Error(
+      "Bingkai memiliki lebih dari 8 area foto, melebihi batas aplikasi.",
+    );
+  }
+  if (areas.length !== state.photoCount) {
+    throw new Error(
+      `Bingkai memiliki ${areas.length} area foto. Pilih ${areas.length} foto agar sesuai dengan bingkai.`,
+    );
+  }
+
+  const scale = Math.min(
+    1,
+    4096 / Math.max(overlay.naturalWidth, overlay.naturalHeight),
+  );
+  const width = Math.max(1, Math.round(overlay.naturalWidth * scale));
+  const height = Math.max(1, Math.round(overlay.naturalHeight * scale));
+  finalOutputCanvas.width = width;
+  finalOutputCanvas.height = height;
+  const ctx = finalOutputCanvas.getContext("2d");
+  ctx.fillStyle = state.backgroundColor || theme.bgColor;
+  ctx.fillRect(0, 0, width, height);
+  drawBackgroundPattern(
+    ctx,
+    state.backgroundPattern,
+    theme.accentColor,
+    width,
+    height,
+  );
+
+  for (let i = 0; i < areas.length; i++) {
+    const area = areas[i];
+    const x = area.x * width;
+    const y = area.y * height;
+    const slotWidth = area.width * width;
+    const slotHeight = area.height * height;
+    if (state.photos[i]) {
+      const photo = await loadImage(state.photos[i]);
+      drawPhotoCover(ctx, photo, x, y, slotWidth, slotHeight);
+    } else {
+      ctx.fillStyle = "rgba(148, 163, 184, 0.25)";
+      ctx.fillRect(x, y, slotWidth, slotHeight);
+      ctx.fillStyle = state.fontColor || theme.textColor;
+      ctx.font = `bold ${Math.max(14, Math.round(width * 0.025))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(
+        `SLOT #${i + 1} KOSONG`,
+        x + slotWidth / 2,
+        y + slotHeight / 2,
+      );
+    }
+  }
+  ctx.drawImage(overlay, 0, 0, width, height);
+  drawFrameStickers(
+    ctx,
+    state.stickers,
+    width,
+    height,
+    width * 0.1,
+    0,
+    height / areas.length,
+    0,
+    areas.length,
+  );
+}
+
 async function renderFinalPhotobooth() {
   const theme = getActiveTheme();
   const count = state.photoCount;
+  const overlayImg = await loadImage(theme.overlayDataUrl);
+  if (overlayImg) {
+    const areas = getOverlayPhotoAreas(overlayImg, theme.overlayDataUrl);
+    if (areas.length) {
+      await renderOverlayPhotobooth(theme, overlayImg, areas);
+      return;
+    }
+  }
   const isGrid = state.layout === "grid" && count > 1;
   const caption = inputCaption.value.trim() || "RAYSTUDIO • 2026";
   const fontColor = state.fontColor || theme.textColor;
@@ -1176,7 +1362,6 @@ async function renderFinalPhotobooth() {
   ctx.globalAlpha = 1;
 
   // 6. Overlay PNG Transparan Kustom (jika ada)
-  const overlayImg = await loadImage(theme.overlayDataUrl);
   if (overlayImg) {
     ctx.drawImage(overlayImg, 0, 0, canvasW, canvasH);
   }
@@ -1205,6 +1390,7 @@ function schedulePreviewRender() {
       .then(() => renderFinalPhotobooth())
       .catch((error) => {
         console.error("Gagal memperbarui pratinjau otomatis:", error);
+        alert(error instanceof Error ? error.message : "Gagal memperbarui pratinjau.");
       });
   }, 80);
 }
@@ -1218,7 +1404,7 @@ async function openPreviewModal() {
     document.getElementById("previewModal").classList.remove("hidden");
   } catch (error) {
     console.error("Gagal memuat pratinjau:", error);
-    alert("Gagal memuat pratinjau. Periksa koneksi dan akses gambar tema.");
+    alert(error instanceof Error ? error.message : "Gagal memuat pratinjau. Periksa koneksi dan akses gambar tema.");
   }
 }
 

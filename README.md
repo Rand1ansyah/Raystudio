@@ -4,8 +4,12 @@
 
 Menu **Tambah Tema** dapat menyimpan bingkai PNG transparan sebagai overlay di
 Supabase Storage. Warna, logo, dan daftar tema tetap tersimpan di browser pada
-perangkat ini. PNG akan menutupi seluruh hasil cetak; sesuaikan transparansi
-dan proporsi gambar dengan tata letak foto.
+perangkat ini. Untuk PNG dengan area foto transparan yang tertutup, cukup besar,
+dan mendekati persegi panjang, foto ditempatkan otomatis pada area tersebut
+dan dipotong di tengah tanpa distorsi. Pilih jumlah foto yang sama dengan jumlah
+area terdeteksi. Ukuran hasil mengikuti proporsi PNG; desain PNG digunakan tanpa
+tambahan logo atau footer otomatis. PNG tanpa area foto yang terdeteksi tetap
+memakai tata letak foto biasa.
 
 Warna latar, teks, aksen, dan gaya bingkai hasil mengikuti tema yang dipilih.
 Warna latar dan teks masih dapat diubah pada pengaturan dekorasi; memilih tema

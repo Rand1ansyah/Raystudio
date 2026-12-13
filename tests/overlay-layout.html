@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Pengujian tata letak PNG</title>
+<pre id="result">Menjalankan pengujian...</pre>
+<iframe id="app" src="../index.html" hidden></iframe>
+<script>
+  document.getElementById("app").addEventListener("load", async (event) => {
+    const app = event.target.contentWindow;
+    const result = document.getElementById("result");
+    const assert = (condition, message) => {
+      if (!condition) throw new Error(message);
+    };
+
+    try {
+      const sample = await app.loadImage("../sample-transparent-frame.png");
+      const sampleAreas = app.getOverlayPhotoAreas(sample, "sample-test");
+      assert(sampleAreas.length === 3, "Contoh harus memiliki tiga area foto.");
+      assert(sampleAreas[0].y < sampleAreas[1].y && sampleAreas[1].y < sampleAreas[2].y,
+        "Area strip harus diurutkan dari atas ke bawah.");
+
+      const grid = document.createElement("canvas");
+      grid.width = grid.height = 400;
+      const gridCtx = grid.getContext("2d");
+      gridCtx.fillRect(0, 0, 400, 400);
+      [[30, 35], [220, 30], [25, 225], [220, 220]].forEach(([x, y]) =>
+        gridCtx.clearRect(x, y, 150, 140),
+      );
+      const gridImage = await app.loadImage(grid.toDataURL());
+      const gridAreas = app.getOverlayPhotoAreas(gridImage, "grid-test");
+      assert(gridAreas.length === 4, "Grid harus memiliki empat area foto.");
+      assert(gridAreas[0].x < gridAreas[1].x && gridAreas[2].x < gridAreas[3].x &&
+        gridAreas[0].y < gridAreas[2].y, "Area grid harus diurutkan per baris.");
+
+      const empty = document.createElement("canvas");
+      empty.width = empty.height = 100;
+      const emptyImage = await app.loadImage(empty.toDataURL());
+      assert(app.getOverlayPhotoAreas(emptyImage, "empty-test").length === 0,
+        "Transparansi di luar bingkai bukan area foto.");
+
+      const photo = document.createElement("canvas");
+      photo.width = 180;
+      photo.height = 120;
+      const photoCtx = photo.getContext("2d");
+      photoCtx.fillStyle = "red";
+      photoCtx.fillRect(0, 0, 180, 120);
+      photoCtx.fillStyle = "lime";
+      photoCtx.fillRect(30, 0, 120, 120);
+      const cropped = document.createElement("canvas");
+      cropped.width = cropped.height = 100;
+      const croppedCtx = cropped.getContext("2d");
+      app.drawPhotoCover(croppedCtx, photo, 0, 0, 100, 100);
+      const left = croppedCtx.getImageData(5, 50, 1, 1).data;
+      const right = croppedCtx.getImageData(95, 50, 1, 1).data;
+      assert(left[1] === 255 && right[1] === 255,
+        "Foto harus dipotong di tengah, bukan direntangkan.");
+
+      let mismatch = "";
+      try {
+        await app.renderOverlayPhotobooth({}, gridImage, gridAreas);
+      } catch (error) {
+        mismatch = error.message;
+      }
+      assert(mismatch.includes("Pilih 4 foto"),
+        "Jumlah foto yang tidak sesuai harus menghasilkan pesan yang jelas.");
+      result.textContent = "PASS: tata letak PNG, urutan grid, crop, dan jumlah foto.";
+      result.dataset.status = "pass";
+    } catch (error) {
+      result.textContent = `FAIL: ${error.message}`;
+      result.dataset.status = "fail";
+      console.error(error);
+    }
+  });
+</script>
+</html>
