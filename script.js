@@ -716,16 +716,73 @@ function selectTheme(theme) {
   schedulePreviewRender();
 }
 
+const themePhotoCountCache = new Map();
+let themePhotoCountPending = false;
+
+function getThemePhotoCount(theme) {
+  return theme.overlayDataUrl
+    ? themePhotoCountCache.get(theme.overlayDataUrl)
+    : undefined;
+}
+
+// Jumlah foto tema PNG = jumlah area transparan yang terdeteksi.
+async function detectThemePhotoCounts() {
+  if (themePhotoCountPending) return;
+  const missing = [
+    ...new Set(
+      state.themes
+        .map((t) => t.overlayDataUrl)
+        .filter((url) => url && !themePhotoCountCache.has(url)),
+    ),
+  ];
+  if (!missing.length) return;
+  themePhotoCountPending = true;
+  for (const url of missing) {
+    try {
+      const image = await loadImage(url);
+      themePhotoCountCache.set(url, getOverlayPhotoAreas(image, url).length);
+    } catch (error) {
+      themePhotoCountCache.set(url, 0);
+    }
+  }
+  themePhotoCountPending = false;
+  renderThemeSelector();
+}
+
+function getThemeGroup(theme) {
+  if (!theme.overlayDataUrl) return { order: 0, label: "Tema Bawaan" };
+  const count = getThemePhotoCount(theme);
+  if (count === undefined) return { order: 1, label: "Tema PNG (mendeteksi…)" };
+  if (!count) return { order: 1000, label: "Tema Lainnya" };
+  return { order: count, label: `${count} Foto` };
+}
+
 function renderThemeSelector() {
   renderThemeCards(document.getElementById("themeSelectorGrid"));
   renderThemeCards(document.getElementById("themePickerGrid"), true);
+  detectThemePhotoCounts();
 }
 
 function renderThemeCards(grid, closeOnSelect = false) {
   if (!grid) return;
   grid.innerHTML = "";
 
-  state.themes.forEach((theme) => {
+  const grouped = !closeOnSelect;
+  const list = grouped
+    ? state.themes
+        .map((theme, index) => ({ theme, index, group: getThemeGroup(theme) }))
+        .sort((a, b) => a.group.order - b.group.order || a.index - b.index)
+    : state.themes.map((theme, index) => ({ theme, index }));
+  let lastGroupLabel = null;
+
+  list.forEach(({ theme, group }) => {
+    if (grouped && group.label !== lastGroupLabel) {
+      lastGroupLabel = group.label;
+      const heading = document.createElement("div");
+      heading.className = "theme-group-title";
+      heading.textContent = group.label;
+      grid.appendChild(heading);
+    }
     const borderStyle = ["clean", "double", "film", "polaroid"].includes(
       theme.borderStyle,
     )

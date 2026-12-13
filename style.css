@@ -2184,3 +2184,23 @@ body {
   flex-shrink: 0;
   gap: 6px;
 }
+
+.theme-group-title {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 6px;
+  color: var(--text-main);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.theme-group-title::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--border-color);
+}
