@@ -2117,3 +2117,21 @@ body {
 .overlay-example[hidden] {
   display: none;
 }
+
+#overlayUploadPreview {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+#overlayUploadPreview .overlay-example-preview {
+  width: auto;
+  height: auto;
+  display: block;
+}
+
+#overlayUploadPreview .overlay-example-preview img {
+  width: auto;
+  height: auto;
+  max-width: 120px;
+  max-height: 300px;
+  object-fit: contain;
+}
