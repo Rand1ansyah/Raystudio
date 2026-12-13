@@ -1710,11 +1710,12 @@ const PAPER_SIZES = [
   { name: "A6", w: 105, h: 148 },
   { name: "A5", w: 148, h: 210 },
   { name: "A4", w: 210, h: 297 },
+  { name: "Kartu Pokémon (63,5 × 88,5 mm)", w: 63.5, h: 88.5, cmDecimals: 2 },
 ];
 let printCanvasSize = null;
 
-function formatSize(wMm, hMm) {
-  return `${(wMm / 10).toFixed(1)} × ${(hMm / 10).toFixed(1)} cm (${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in)`;
+function formatSize(wMm, hMm, cmDecimals = 1) {
+  return `${(wMm / 10).toFixed(cmDecimals)} × ${(hMm / 10).toFixed(cmDecimals)} cm (${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in)`;
 }
 
 function getSelectedPaper() {
@@ -1780,8 +1781,8 @@ function renderPrintSizeInfo() {
   const dpi = Math.round(25.4 / layout.mmPerPx);
   const rows = layout.paper
     ? [
-        ["Ukuran kertas", formatSize(layout.pageW, layout.pageH)],
-        ["Ukuran foto di kertas", formatSize(layout.imageW, layout.imageH)],
+        ["Ukuran kertas", formatSize(layout.pageW, layout.pageH, layout.paper.cmDecimals)],
+        ["Ukuran foto di kertas", formatSize(layout.imageW, layout.imageH, layout.paper.cmDecimals)],
         ["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`],
       ]
     : [
