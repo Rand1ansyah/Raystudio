@@ -2024,8 +2024,29 @@ function bindEvents() {
   const themeStorage = document.getElementById("themeStorage");
   const themeUploadStatus = document.getElementById("themeUploadStatus");
 
+  // Android bisa membatalkan akses file yang dipilih; salin ke memori saat dipilih.
+  const fileCopies = { themeOverlayUpload: null, themeLogoUpload: null };
+  function cacheSelectedFile(inputId) {
+    const file = document.getElementById(inputId).files[0];
+    fileCopies[inputId] = file
+      ? file
+          .arrayBuffer()
+          .then((buf) => new File([buf], file.name, { type: file.type }))
+      : null;
+    if (fileCopies[inputId]) {
+      fileCopies[inputId].catch((error) => {
+        themeUploadStatus.dataset.state = "error";
+        themeUploadStatus.textContent = `File tidak dapat dibaca: ${error.message}. Pilih ulang file dari galeri atau penyimpanan.`;
+      });
+    }
+  }
+  document
+    .getElementById("themeLogoUpload")
+    .addEventListener("change", () => cacheSelectedFile("themeLogoUpload"));
+
   let overlayPreviewUrl = null;
   function updateOverlayUploadPreview() {
+    cacheSelectedFile("themeOverlayUpload");
     const file = document.getElementById("themeOverlayUpload").files[0];
     const box = document.getElementById("overlayUploadPreview");
     if (overlayPreviewUrl) URL.revokeObjectURL(overlayPreviewUrl);
@@ -2057,9 +2078,6 @@ function bindEvents() {
       const name = document.getElementById("themeName").value.trim();
       if (!name) return;
 
-      const logoFile = document.getElementById("themeLogoUpload").files[0];
-      const overlayFile =
-        document.getElementById("themeOverlayUpload").files[0];
 
       const submitButton = e.target.querySelector('button[type="submit"]');
       submitButton.disabled = true;
@@ -2068,6 +2086,8 @@ function bindEvents() {
       let uploaded;
       let settings;
       try {
+        const logoFile = await fileCopies.themeLogoUpload;
+        const overlayFile = await fileCopies.themeOverlayUpload;
         const logoDataUrl = await fileToDataUrl(logoFile);
         let overlayDataUrl;
         const shared = themeStorage.value === "supabase";
@@ -2107,6 +2127,7 @@ function bindEvents() {
         renderSavedThemesList();
         e.target.reset();
         updateOverlayUploadPreview();
+        cacheSelectedFile("themeLogoUpload");
         themeUploadStatus.textContent = `Tema "${name}" berhasil ditambahkan.`;
       } catch (error) {
         console.error("Gagal menyimpan tema:", error);
