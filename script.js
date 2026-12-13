@@ -634,7 +634,12 @@ function selectTheme(theme) {
 }
 
 function renderThemeSelector() {
-  const grid = document.getElementById("themeSelectorGrid");
+  renderThemeCards(document.getElementById("themeSelectorGrid"));
+  renderThemeCards(document.getElementById("themePickerGrid"), true);
+}
+
+function renderThemeCards(grid, closeOnSelect = false) {
+  if (!grid) return;
   grid.innerHTML = "";
 
   state.themes.forEach((theme) => {
@@ -689,6 +694,14 @@ function renderThemeSelector() {
       overlay.className = "theme-preview-overlay";
       overlay.src = theme.overlayDataUrl;
       overlay.alt = "";
+      if (closeOnSelect) {
+        overlay.addEventListener("load", () => {
+          if (!overlay.naturalWidth) return;
+          const height = (52 * overlay.naturalHeight) / overlay.naturalWidth;
+          print.style.height = `${height}px`;
+          print.style.setProperty("--preview-zoom", Math.min(5.8, 470 / height));
+        });
+      }
       print.appendChild(overlay);
     }
     preview.appendChild(print);
@@ -704,10 +717,40 @@ function renderThemeSelector() {
     btn.appendChild(preview);
     btn.appendChild(info);
 
-    btn.addEventListener("click", () => selectTheme(theme));
+    btn.addEventListener("click", () => {
+      selectTheme(theme);
+      if (closeOnSelect) closeThemePicker();
+    });
 
     grid.appendChild(btn);
   });
+}
+
+function getPickerIndex() {
+  const grid = document.getElementById("themePickerGrid");
+  return Math.max(
+    0,
+    Math.min(
+      state.themes.length - 1,
+      Math.round(grid.scrollLeft / grid.clientWidth),
+    ),
+  );
+}
+
+function updatePickerCounter() {
+  const i = getPickerIndex();
+  document.getElementById("pickerCounter").textContent =
+    `${i + 1} / ${state.themes.length}`;
+}
+
+function movePicker(step, smooth = true) {
+  const grid = document.getElementById("themePickerGrid");
+  const i = Math.max(0, Math.min(state.themes.length - 1, getPickerIndex() + step));
+  grid.scrollTo({ left: i * grid.clientWidth, behavior: smooth ? "smooth" : "auto" });
+}
+
+function closeThemePicker() {
+  document.getElementById("themePickerModal").classList.add("hidden");
 }
 
 function renderSavedThemesList() {
@@ -1831,6 +1874,43 @@ function bindEvents() {
   document
     .getElementById("btnToggleThemeModal")
     .addEventListener("click", () => openThemeModal());
+  const themePickerModal = document.getElementById("themePickerModal");
+  document.getElementById("btnOpenThemePicker").addEventListener("click", () => {
+    themePickerModal.classList.remove("hidden");
+    const grid = document.getElementById("themePickerGrid");
+    const index = state.themes.findIndex((t) => t.id === state.selectedThemeId);
+    grid.style.scrollBehavior = "auto";
+    grid.scrollLeft = Math.max(0, index) * grid.clientWidth;
+    grid.style.scrollBehavior = "";
+    updatePickerCounter();
+  });
+  document
+    .getElementById("themePickerGrid")
+    .addEventListener("scroll", updatePickerCounter);
+  document
+    .getElementById("btnPickerPrev")
+    .addEventListener("click", () => movePicker(-1));
+  document
+    .getElementById("btnPickerNext")
+    .addEventListener("click", () => movePicker(1));
+  document
+    .getElementById("btnConfirmThemePicker")
+    .addEventListener("click", () => {
+      selectTheme(state.themes[getPickerIndex()]);
+      closeThemePicker();
+    });
+  document
+    .getElementById("btnCloseThemePicker")
+    .addEventListener("click", closeThemePicker);
+  themePickerModal.addEventListener("click", (e) => {
+    if (e.target === themePickerModal) closeThemePicker();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (themePickerModal.classList.contains("hidden")) return;
+    if (e.key === "Escape") closeThemePicker();
+    if (e.key === "ArrowLeft") movePicker(-1);
+    if (e.key === "ArrowRight") movePicker(1);
+  });
   document
     .getElementById("btnQuickAddTheme")
     .addEventListener("click", () => openThemeModal());

@@ -1985,3 +1985,104 @@ body {
     max-height: 100vh;
   }
 }
+
+.modal-theme-picker {
+  max-width: 560px;
+}
+
+.modal-theme-picker .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.picker-stage {
+  position: relative;
+}
+
+.theme-grid-large {
+  display: flex;
+  gap: 0;
+  max-height: none;
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.theme-grid-large::-webkit-scrollbar {
+  display: none;
+}
+
+.theme-grid-large .theme-card {
+  flex: 0 0 100%;
+  align-items: center;
+  gap: 10px;
+  scroll-snap-align: center;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+.theme-grid-large .theme-preview {
+  width: 100%;
+  height: min(540px, 58vh);
+  aspect-ratio: auto;
+}
+
+.theme-grid-large .theme-preview-print {
+  width: 52px;
+  height: 80px;
+  zoom: var(--preview-zoom, 5.8);
+}
+
+.theme-grid-large .theme-card-info {
+  text-align: center;
+}
+
+.theme-grid-large .theme-card-info strong {
+  font-size: 1.1rem;
+}
+
+.theme-grid-large .theme-card.active .theme-card-info::after {
+  content: "✓ Sedang dipakai";
+  display: block;
+  color: var(--accent);
+  font-size: 0.78rem;
+}
+
+.picker-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 50%;
+  background: rgba(16, 9, 29, 0.7);
+  color: #fff;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.picker-nav.prev {
+  left: 6px;
+}
+
+.picker-nav.next {
+  right: 6px;
+}
+
+.picker-counter {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+#btnConfirmThemePicker {
+  width: 100%;
+}
