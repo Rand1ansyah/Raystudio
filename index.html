@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Raystudio Photobooth — Mirrorless / APS-C (3:2)</title>
     <link rel="icon" href="raystudio-logo.jpg" type="image/jpeg" />
-    <link rel="stylesheet" href="style.css?v=20261213-22" />
+    <link rel="stylesheet" href="style.css?v=20261213-23" />
   </head>
   <body class="welcome-active">
     <section
@@ -39,10 +39,21 @@
             kenangan yang istimewa.
           </p>
 
-          <button id="btnEnterApp" class="welcome-cta" type="button">
-            <span>Mulai sesi foto</span>
-            <span class="welcome-cta-arrow" aria-hidden="true">→</span>
-          </button>
+          <form id="welcomeLoginForm" class="welcome-login" autocomplete="off">
+            <label for="welcomePassword">Password untuk masuk aplikasi</label>
+            <input
+              id="welcomePassword"
+              type="password"
+              placeholder="Masukkan password"
+              autocomplete="current-password"
+              required
+            />
+            <p id="welcomeLoginError" class="welcome-login-error" role="alert" hidden></p>
+            <button id="btnEnterApp" class="welcome-cta" type="submit">
+              <span>Mulai sesi foto</span>
+              <span class="welcome-cta-arrow" aria-hidden="true">→</span>
+            </button>
+          </form>
           <p class="welcome-footnote">
             STUDIO CAPTURE SYSTEM <span>•</span> APS-C / 3:2
           </p>
@@ -835,6 +846,6 @@
       </div>
     </div>
 
-    <script src="script.js?v=20261213-22"></script>
+    <script src="script.js?v=20261213-23"></script>
   </body>
 </html>

@@ -2217,3 +2217,33 @@ body {
 .template-auto-note[hidden] {
   display: none;
 }
+
+.welcome-login {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 360px;
+}
+.welcome-login label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.welcome-login input {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  font-size: 1rem;
+  background: rgba(255, 255, 255, 0.92);
+  color: #222;
+}
+.welcome-login-error {
+  margin: 0;
+  color: #d93025;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.welcome-login .welcome-cta:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

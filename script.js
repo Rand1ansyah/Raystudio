@@ -145,9 +145,39 @@ document.addEventListener("DOMContentLoaded", async () => {
   bindEvents();
   syncRemoteThemes();
   startRemoteThemePolling();
-  document.getElementById("btnEnterApp").addEventListener("click", async () => {
+  const enterApp = () => {
     document.getElementById("welcomeScreen").classList.add("hidden");
     document.body.classList.remove("welcome-active");
+  };
+  if (sessionStorage.getItem(APP_UNLOCK_KEY) === "1") enterApp();
+  const loginForm = document.getElementById("welcomeLoginForm");
+  const loginInput = document.getElementById("welcomePassword");
+  const loginError = document.getElementById("welcomeLoginError");
+  const loginButton = document.getElementById("btnEnterApp");
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const entered = loginInput.value;
+    if (!entered) return;
+    loginButton.disabled = true;
+    loginError.hidden = true;
+    try {
+      await supabaseRequest("/rest/v1/rpc/admin_check_pin", {
+        method: "POST",
+        body: JSON.stringify({ p_pin: entered }),
+      });
+      adminPin = entered;
+      sessionStorage.setItem(APP_UNLOCK_KEY, "1");
+      loginInput.value = "";
+      enterApp();
+    } catch (error) {
+      loginError.textContent = /Password admin salah/.test(error.message)
+        ? "Password salah."
+        : "Tidak dapat memeriksa password. Periksa koneksi internet.";
+      loginError.hidden = false;
+      loginInput.select();
+    } finally {
+      loginButton.disabled = false;
+    }
   });
 });
 
@@ -640,6 +670,7 @@ async function supabaseRequest(path, options = {}) {
   return response;
 }
 
+const APP_UNLOCK_KEY = "raystudio_app_unlocked";
 let remoteThemesSignature = null;
 const REMOTE_THEMES_POLL_MS = 8000;
 
