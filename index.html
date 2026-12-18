@@ -48,7 +48,12 @@
               autocomplete="current-password"
               required
             />
-            <p id="welcomeLoginError" class="welcome-login-error" role="alert" hidden></p>
+            <p
+              id="welcomeLoginError"
+              class="welcome-login-error"
+              role="alert"
+              hidden
+            ></p>
             <button id="btnEnterApp" class="welcome-cta" type="submit">
               <span>Mulai sesi foto</span>
               <span class="welcome-cta-arrow" aria-hidden="true">→</span>
@@ -124,11 +129,7 @@
               >
                 🔄
               </button>
-              <button
-                id="btnOpenCamera"
-                class="btn btn-primary"
-                type="button"
-              >
+              <button id="btnOpenCamera" class="btn btn-primary" type="button">
                 Buka Kamera
               </button>
               <button
@@ -198,8 +199,14 @@
 
               <!-- Camera Error / Permission Message -->
               <div class="camera-placeholder" id="cameraPlaceholder">
-                <p id="cameraStatusText">Kamera belum dibuka. Tekan Buka Kamera untuk memulai.</p>
-                <button id="btnOpenCameraPlaceholder" class="btn btn-primary" type="button">
+                <p id="cameraStatusText">
+                  Kamera belum dibuka. Tekan Buka Kamera untuk memulai.
+                </p>
+                <button
+                  id="btnOpenCameraPlaceholder"
+                  class="btn btn-primary"
+                  type="button"
+                >
                   Buka Kamera
                 </button>
                 <button id="btnEnableSimFallback" class="btn btn-secondary">
@@ -249,7 +256,12 @@
         <!-- PENGATURAN TEMPLATE & JUMLAH FOTO -->
         <div class="panel-card">
           <h2>1. Pengaturan Template & Jumlah Foto</h2>
-          <p id="templateAutoNote" class="template-auto-note" role="status" hidden></p>
+          <p
+            id="templateAutoNote"
+            class="template-auto-note"
+            role="status"
+            hidden
+          ></p>
 
           <div class="preset-buttons">
             <button class="preset-btn" data-count="2" data-layout="strip">
@@ -334,16 +346,34 @@
       <div class="modal-box modal-theme-picker">
         <div class="modal-header">
           <h3>🖼️ Pilih Tema Frame</h3>
-          <button class="btn-close" id="btnCloseThemePicker" aria-label="Tutup">✕</button>
+          <button class="btn-close" id="btnCloseThemePicker" aria-label="Tutup">
+            ✕
+          </button>
         </div>
         <div class="modal-body">
           <div class="picker-stage">
-            <button type="button" class="picker-nav prev" id="btnPickerPrev" aria-label="Tema sebelumnya">‹</button>
+            <button
+              type="button"
+              class="picker-nav prev"
+              id="btnPickerPrev"
+              aria-label="Tema sebelumnya"
+            >
+              ‹
+            </button>
             <div class="theme-grid theme-grid-large" id="themePickerGrid"></div>
-            <button type="button" class="picker-nav next" id="btnPickerNext" aria-label="Tema berikutnya">›</button>
+            <button
+              type="button"
+              class="picker-nav next"
+              id="btnPickerNext"
+              aria-label="Tema berikutnya"
+            >
+              ›
+            </button>
           </div>
           <div class="picker-counter" id="pickerCounter"></div>
-          <button type="button" class="btn-primary" id="btnConfirmThemePicker">Pakai Tema Ini</button>
+          <button type="button" class="btn-primary" id="btnConfirmThemePicker">
+            Pakai Tema Ini
+          </button>
         </div>
       </div>
     </div>
@@ -476,12 +506,15 @@
               >
               <input type="file" id="themeOverlayUpload" accept="image/png" />
               <small>
-                Overlay menutupi seluruh hasil cetakan. Pratinjau file yang dipilih
-                tampil di bawah.
+                Overlay menutupi seluruh hasil cetakan. Pratinjau file yang
+                dipilih tampil di bawah.
               </small>
               <div class="overlay-example" id="overlayUploadPreview" hidden>
                 <div class="overlay-example-preview">
-                  <img id="overlayUploadPreviewImg" alt="Pratinjau file bingkai yang akan diunggah" />
+                  <img
+                    id="overlayUploadPreviewImg"
+                    alt="Pratinjau file bingkai yang akan diunggah"
+                  />
                 </div>
                 <div class="overlay-example-content">
                   <strong id="overlayUploadName"></strong>
@@ -493,16 +526,23 @@
             <div class="form-group">
               <label for="themeStorage">Penyimpanan Bingkai PNG:</label>
               <select id="themeStorage">
-                <option value="supabase">Supabase (semua perangkat, password admin)</option>
+                <option value="supabase">
+                  Supabase (semua perangkat, password admin)
+                </option>
                 <option value="local">Perangkat ini saja</option>
               </select>
               <small>
-                Supabase Storage: tema muncul di semua perangkat dan memerlukan password
-                admin. Perangkat ini: tema hanya tersimpan di browser ini. Menghapus
-                tema tidak menghapus file PNG di Supabase.
+                Supabase Storage: tema muncul di semua perangkat dan memerlukan
+                password admin. Perangkat ini: tema hanya tersimpan di browser
+                ini. Menghapus tema tidak menghapus file PNG di Supabase.
               </small>
             </div>
-            <p id="themeUploadStatus" class="theme-upload-status" role="status" aria-live="polite"></p>
+            <p
+              id="themeUploadStatus"
+              class="theme-upload-status"
+              role="status"
+              aria-live="polite"
+            ></p>
 
             <button type="submit" class="btn btn-primary full-width">
               💾 Simpan Tema Baru
@@ -567,17 +607,27 @@
               menyimpan hasil.
             </p>
 
-            <section class="print-size-info" id="printSizeInfo" aria-live="polite">
+            <section
+              class="print-size-info"
+              id="printSizeInfo"
+              aria-live="polite"
+            >
               <h5>Rincian Ukuran Cetak</h5>
-              <label class="print-paper-label" for="printPaperSelect">Ukuran Kertas Cetak:</label>
+              <label class="print-paper-label" for="printPaperSelect"
+                >Ukuran Kertas Cetak:</label
+              >
               <select id="printPaperSelect" class="print-paper-select"></select>
-              <label class="print-paper-label" for="printContentSelect">Isi lembar cetak:</label>
+              <label class="print-paper-label" for="printContentSelect"
+                >Isi lembar cetak:</label
+              >
               <select id="printContentSelect" class="print-paper-select">
                 <option value="current">Salinan hasil saat ini</option>
                 <option value="selected" disabled>Hasil pilihan</option>
               </select>
               <div id="printCopiesSettings">
-                <label class="print-paper-label" for="printCopiesSelect">Jumlah hasil per lembar:</label>
+                <label class="print-paper-label" for="printCopiesSelect"
+                  >Jumlah hasil per lembar:</label
+                >
                 <select id="printCopiesSelect" class="print-paper-select">
                   <option value="1">1 hasil</option>
                   <option value="2">2 hasil</option>
@@ -586,17 +636,36 @@
                   <option value="8">8 hasil</option>
                 </select>
               </div>
-              <button type="button" class="btn btn-secondary full-width" id="btnAddPrintResult">
+              <button
+                type="button"
+                class="btn btn-secondary full-width"
+                id="btnAddPrintResult"
+              >
                 ＋ Tambahkan hasil ini ke pilihan cetak
               </button>
-              <p class="print-size-paper" id="printSelectionStatus" aria-live="polite"></p>
+              <p
+                class="print-size-paper"
+                id="printSelectionStatus"
+                aria-live="polite"
+              ></p>
               <div id="printSelectionList" class="print-selection-list"></div>
-              <p class="print-size-paper" id="printLayoutWarning" role="status" aria-live="polite"></p>
+              <p
+                class="print-size-paper"
+                id="printLayoutWarning"
+                role="status"
+                aria-live="polite"
+              ></p>
               <h5 class="print-sheet-heading">Pratinjau lembar cetak</h5>
-              <div id="printSheetPreview" class="print-sheet-preview" aria-label="Pratinjau susunan hasil pada kertas"></div>
+              <div
+                id="printSheetPreview"
+                class="print-sheet-preview"
+                aria-label="Pratinjau susunan hasil pada kertas"
+              ></div>
               <dl class="print-size-list" id="printSizeList"></dl>
               <p class="print-size-paper" id="printSizePaper"></p>
-              <p class="print-size-paper">Rekomendasi kartu Pokémon: ≤63,5 mm × 88,5 mm.</p>
+              <p class="print-size-paper">
+                Rekomendasi kartu Pokémon: ≤63,5 mm × 88,5 mm.
+              </p>
             </section>
 
             <section class="preview-decoration-tools">
