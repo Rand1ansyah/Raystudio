@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Raystudio Photobooth — Mirrorless / APS-C (3:2)</title>
     <link rel="icon" href="raystudio-logo.jpg" type="image/jpeg" />
-    <link rel="stylesheet" href="style.css?v=20261213-27" />
+    <link rel="stylesheet" href="style.css?v=20261218-1" />
   </head>
   <body class="welcome-active">
     <section
@@ -571,6 +571,29 @@
               <h5>Rincian Ukuran Cetak</h5>
               <label class="print-paper-label" for="printPaperSelect">Ukuran Kertas Cetak:</label>
               <select id="printPaperSelect" class="print-paper-select"></select>
+              <label class="print-paper-label" for="printContentSelect">Isi lembar cetak:</label>
+              <select id="printContentSelect" class="print-paper-select">
+                <option value="current">Salinan hasil saat ini</option>
+                <option value="selected" disabled>Hasil pilihan</option>
+              </select>
+              <div id="printCopiesSettings">
+                <label class="print-paper-label" for="printCopiesSelect">Jumlah hasil per lembar:</label>
+                <select id="printCopiesSelect" class="print-paper-select">
+                  <option value="1">1 hasil</option>
+                  <option value="2">2 hasil</option>
+                  <option value="4">4 hasil</option>
+                  <option value="6">6 hasil</option>
+                  <option value="8">8 hasil</option>
+                </select>
+              </div>
+              <button type="button" class="btn btn-secondary full-width" id="btnAddPrintResult">
+                ＋ Tambahkan hasil ini ke pilihan cetak
+              </button>
+              <p class="print-size-paper" id="printSelectionStatus" aria-live="polite"></p>
+              <div id="printSelectionList" class="print-selection-list"></div>
+              <p class="print-size-paper" id="printLayoutWarning" role="status" aria-live="polite"></p>
+              <h5 class="print-sheet-heading">Pratinjau lembar cetak</h5>
+              <div id="printSheetPreview" class="print-sheet-preview" aria-label="Pratinjau susunan hasil pada kertas"></div>
               <dl class="print-size-list" id="printSizeList"></dl>
               <p class="print-size-paper" id="printSizePaper"></p>
               <p class="print-size-paper">Rekomendasi kartu Pokémon: ≤63,5 mm × 88,5 mm.</p>
@@ -855,6 +878,7 @@
       </div>
     </div>
 
-    <script src="script.js?v=20261213-28"></script>
+    <div id="printSheet" aria-hidden="true"></div>
+    <script src="script.js?v=20261218-1"></script>
   </body>
 </html>

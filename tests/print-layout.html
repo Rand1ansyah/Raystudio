@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Pengujian tata letak cetak</title>
+<pre id="result">Menjalankan pengujian...</pre>
+<iframe id="app" src="../index.html" hidden></iframe>
+<script>
+  document.getElementById("app").addEventListener("load", async (event) => {
+    const app = event.target.contentWindow;
+    const result = document.getElementById("result");
+    const assert = (condition, message) => {
+      if (!condition) throw new Error(message);
+    };
+    const close = (a, b) => Math.abs(a - b) < 0.001;
+
+    try {
+      const paper = app.document.getElementById("printPaperSelect");
+      const copies = app.document.getElementById("printCopiesSelect");
+      paper.value = "2";
+      copies.value = "1";
+      const single = app.getPrintLayout(200, 600);
+      assert(close(single.imageW, 50.8) && close(single.imageH, 152.4),
+        "Satu strip harus mempertahankan ukuran cetak sebelumnya.");
+      copies.value = "2";
+      const strips = app.getPrintLayout(200, 600);
+      assert(strips.columns === 2 && strips.rows === 1 &&
+        close(strips.imageW, 50.8) && close(strips.imageH, 152.4),
+      "Dua strip 2×6 harus muat pada satu lembar 4R.");
+
+      for (const paperValue of ["auto", "2", "8"]) {
+        paper.value = paperValue;
+        for (const count of [1, 2, 4, 6, 8]) {
+          copies.value = String(count);
+          for (const [width, height] of [[200, 600], [600, 400]]) {
+            const layout = app.getPrintLayout(width, height);
+            assert(layout.columns * layout.rows >= count &&
+              layout.imageW * layout.columns <= layout.pageW + 0.001 &&
+              layout.imageH * layout.rows <= layout.pageH + 0.001 &&
+              close(layout.imageW / layout.imageH, width / height),
+            "Semua salinan harus muat tanpa mengubah rasio gambar.");
+          }
+        }
+      }
+
+      paper.value = "2";
+      copies.value = "2";
+      const canvas = app.document.getElementById("finalOutputCanvas");
+      app.renderFinalPhotobooth = async () => {
+        canvas.width = 200;
+        canvas.height = 600;
+        canvas.getContext("2d").fillRect(0, 0, canvas.width, canvas.height);
+        app.updatePrintSizeInfo(canvas.width, canvas.height);
+      };
+      let printCalled = false;
+      app.print = () => { printCalled = true; };
+      app.document.getElementById("btnPrintResult").click();
+      for (let i = 0; i < 100 && !printCalled; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      const sheet = app.document.getElementById("printSheet");
+      assert(printCalled && sheet.children.length === 2 &&
+        sheet.firstElementChild.style.width === "50.8mm" &&
+        sheet.firstElementChild.style.left === "0mm",
+      "Cetak harus menyiapkan dua gambar berukuran benar.");
+      assert(app.document.getElementById("printSizeList").textContent.includes("2 hasil"),
+        "Rincian cetak harus menampilkan jumlah salinan.");
+      app.dispatchEvent(new Event("afterprint"));
+      assert(sheet.children.length === 0, "Lembar cetak harus dibersihkan setelah mencetak.");
+
+      let renderNumber = 0;
+      app.renderFinalPhotobooth = async () => {
+        renderNumber++;
+        canvas.width = renderNumber === 1 ? 200 : 600;
+        canvas.height = renderNumber === 1 ? 600 : 400;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = renderNumber === 1 ? "red" : "blue";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        app.updatePrintSizeInfo(canvas.width, canvas.height);
+      };
+      const add = app.document.getElementById("btnAddPrintResult");
+      const selection = app.document.getElementById("printSelectionList");
+      const content = app.document.getElementById("printContentSelect");
+      const preview = app.document.getElementById("printSheetPreview");
+      const waitFor = async (condition) => {
+        for (let i = 0; i < 100 && !condition(); i++) {
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert(condition(), "Waktu tunggu habis.");
+      };
+      add.click();
+      await waitFor(() => selection.children.length === 1);
+      const firstSource = selection.querySelector("img").src;
+      add.click();
+      await waitFor(() => selection.children.length === 2);
+      const sources = [...selection.querySelectorAll("img")].map((image) => image.src);
+      assert(sources[0] === firstSource && sources[0] !== sources[1] &&
+        content.value === "selected" && copies.disabled,
+      "Hasil berbeda harus tersimpan sebagai pilihan terpisah.");
+      assert([...preview.children].map((image) => image.src).join() === sources.join(),
+        "Pratinjau lembar harus menunjukkan hasil pilihan sesuai urutan.");
+      const sizeInputs = selection.querySelectorAll('input[type="number"]');
+      [[sizeInputs[0], "3"], [sizeInputs[1], "4"],
+        [sizeInputs[2], "4"], [sizeInputs[3], "3"]].forEach(([input, value]) => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const manualLayout = app.getManualPrintLayout(app.getPrintResults());
+      assert(manualLayout.fits && manualLayout.placements[0].width === 30 &&
+        manualLayout.placements[0].height === 40 &&
+        manualLayout.placements[1].width === 40 &&
+        manualLayout.placements[1].height === 30,
+      "Ukuran manual tiap foto harus membentuk tata letak dengan ukuran fisik yang benar.");
+
+      printCalled = false;
+      app.document.getElementById("btnPrintResult").click();
+      await waitFor(() => printCalled);
+      assert([...sheet.children].map((image) => image.src).join() === sources.join() &&
+        renderNumber === 2 && sheet.children[0].style.width === "30mm" &&
+        sheet.children[0].style.height === "40mm" &&
+        sheet.children[1].style.width === "40mm",
+      "Cetak harus memakai hasil pilihan dengan ukuran manual, bukan merender ulang hasil saat ini.");
+      app.dispatchEvent(new Event("afterprint"));
+      [[sizeInputs[0], "30"], [sizeInputs[1], "30"],
+        [sizeInputs[2], "30"], [sizeInputs[3], "30"]].forEach(([input, value]) => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      assert(app.document.getElementById("btnPrintResult").disabled &&
+        app.document.getElementById("printLayoutWarning").textContent.includes("tidak muat"),
+      "Ukuran yang melebihi kertas harus memblokir cetak dan memberi peringatan.");
+      [[sizeInputs[0], "3"], [sizeInputs[1], "4"],
+        [sizeInputs[2], "4"], [sizeInputs[3], "3"]].forEach(([input, value]) => {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      selection.querySelector("button").click();
+      assert(preview.children.length === 1 && preview.firstElementChild.src === sources[1],
+        "Menghapus hasil harus memperbarui pratinjau.");
+      selection.querySelector("button").click();
+      assert(content.value === "current" && !copies.disabled &&
+        preview.children.length === 2, "Menghapus semua pilihan harus kembali ke salinan hasil saat ini.");
+
+      result.textContent = "PASS: ukuran, pilihan hasil berbeda, pratinjau, dan lembar cetak.";
+      result.dataset.status = "pass";
+    } catch (error) {
+      result.textContent = `FAIL: ${error.message}`;
+      result.dataset.status = "fail";
+      console.error(error);
+    }
+  });
+</script>
+</html>

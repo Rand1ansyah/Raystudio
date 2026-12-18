@@ -1714,6 +1714,8 @@ const PAPER_SIZES = [
   { name: "Plastik hologram (58 × 87 mm)", w: 58, h: 87 },
 ];
 let printCanvasSize = null;
+let currentPrintImage = "";
+const selectedPrintResults = [];
 
 function formatSize(wMm, hMm, cmDecimals = 1) {
   return `${(wMm / 10).toFixed(cmDecimals)} × ${(hMm / 10).toFixed(cmDecimals)} cm (${(wMm / 25.4).toFixed(2)} × ${(hMm / 25.4).toFixed(2)} in)`;
@@ -1724,33 +1726,44 @@ function getSelectedPaper() {
   return PAPER_SIZES[Number(value)] || null;
 }
 
-// Menghitung ukuran halaman cetak dan ukuran gambar di atas kertas.
-// Kertas diputar mengikuti orientasi hasil, gambar dibuat muat tanpa terpotong.
-function getPrintLayout(width, height) {
+function getPrintLayout(width, height, copies = Number(document.getElementById("printCopiesSelect").value)) {
   const paper = getSelectedPaper();
+  let pageW;
+  let pageH;
   if (!paper) {
     const mmPerPx = PRINT_LONG_SIDE_MM / Math.max(width, height);
-    return {
-      paper: null,
-      pageW: width * mmPerPx,
-      pageH: height * mmPerPx,
-      imageW: width * mmPerPx,
-      imageH: height * mmPerPx,
-      mmPerPx,
-    };
+    pageW = width * mmPerPx;
+    pageH = height * mmPerPx;
+  } else {
+    const portrait = height >= width;
+    pageW = portrait ? Math.min(paper.w, paper.h) : Math.max(paper.w, paper.h);
+    pageH = portrait ? Math.max(paper.w, paper.h) : Math.min(paper.w, paper.h);
   }
-  const portrait = height >= width;
-  const pageW = portrait ? Math.min(paper.w, paper.h) : Math.max(paper.w, paper.h);
-  const pageH = portrait ? Math.max(paper.w, paper.h) : Math.min(paper.w, paper.h);
-  const mmPerPx = Math.min(pageW / width, pageH / height);
-  return {
-    paper,
-    pageW,
-    pageH,
-    imageW: width * mmPerPx,
-    imageH: height * mmPerPx,
-    mmPerPx,
-  };
+
+  let best = null;
+  const orientations = copies === 1 ? [[pageW, pageH]] : [[pageW, pageH], [pageH, pageW]];
+  for (const [w, h] of orientations) {
+    for (let columns = 1; columns <= copies; columns++) {
+      const rows = Math.ceil(copies / columns);
+      const mmPerPx = Math.min(w / columns / width, h / rows / height);
+      if (!best || mmPerPx > best.mmPerPx) {
+        best = {
+          paper, copies, pageW: w, pageH: h, columns, rows,
+          imageW: width * mmPerPx, imageH: height * mmPerPx, mmPerPx,
+        };
+      }
+    }
+  }
+  const cellW = best.pageW / best.columns;
+  const cellH = best.pageH / best.rows;
+  best.fits = true;
+  best.placements = Array.from({ length: copies }, (_, index) => ({
+    x: (index % best.columns) * cellW + (cellW - best.imageW) / 2,
+    y: Math.floor(index / best.columns) * cellH + (cellH - best.imageH) / 2,
+    width: best.imageW,
+    height: best.imageH,
+  }));
+  return best;
 }
 
 function initPrintPaperSelect() {
@@ -1767,29 +1780,241 @@ function initPrintPaperSelect() {
     localStorage.setItem(PRINT_PAPER_STORAGE_KEY, select.value);
     renderPrintSizeInfo();
   });
+  document.getElementById("printCopiesSelect").addEventListener("change", renderPrintSizeInfo);
+  document.getElementById("printContentSelect").addEventListener("change", renderPrintSizeInfo);
+  document.getElementById("btnAddPrintResult").addEventListener("click", addPrintResult);
+  renderPrintSelection();
 }
 
 function updatePrintSizeInfo(width, height) {
   printCanvasSize = { width, height };
+}
+
+function refreshCurrentPrintImage() {
+  currentPrintImage = finalOutputCanvas.toDataURL("image/png");
   renderPrintSizeInfo();
+}
+
+function getPrintResults() {
+  if (document.getElementById("printContentSelect").value === "selected") {
+    return selectedPrintResults;
+  }
+  if (!printCanvasSize || !currentPrintImage) return [];
+  return Array.from(
+    { length: Number(document.getElementById("printCopiesSelect").value) },
+    () => ({ ...printCanvasSize, src: currentPrintImage }),
+  );
+}
+
+async function addPrintResult() {
+  const button = document.getElementById("btnAddPrintResult");
+  if (selectedPrintResults.length >= 8) return;
+  button.disabled = true;
+  try {
+    window.clearTimeout(previewRenderTimer);
+    previewRenderTimer = null;
+    await previewRenderPromise;
+    await renderFinalPhotobooth();
+    refreshCurrentPrintImage();
+    const nextCount = selectedPrintResults.length + 1;
+    const initialLayout = getPrintLayout(
+      printCanvasSize.width,
+      printCanvasSize.height,
+      nextCount,
+    );
+    selectedPrintResults.push({
+      ...printCanvasSize,
+      printWidthMm: Math.round(initialLayout.imageW),
+      printHeightMm: Math.round(initialLayout.imageH),
+      src: currentPrintImage,
+    });
+    document.getElementById("printContentSelect").value = "selected";
+    renderPrintSelection();
+    renderPrintSizeInfo();
+  } catch (error) {
+    console.error("Gagal menambahkan hasil cetak:", error);
+    alert(error instanceof Error ? error.message : "Gagal menambahkan hasil cetak.");
+  } finally {
+    button.disabled = selectedPrintResults.length >= 8;
+  }
+}
+
+function renderPrintSelection() {
+  const select = document.getElementById("printContentSelect");
+  select.querySelector('option[value="selected"]').disabled = selectedPrintResults.length === 0;
+  if (!selectedPrintResults.length) select.value = "current";
+  document.getElementById("btnAddPrintResult").disabled = selectedPrintResults.length >= 8;
+  document.getElementById("printSelectionStatus").textContent =
+    `${selectedPrintResults.length}/8 hasil pilihan. Tambahkan hasil lain setelah memotret lagi; pilihan tersimpan selama halaman terbuka.`;
+  const list = document.getElementById("printSelectionList");
+  list.replaceChildren();
+  selectedPrintResults.forEach((result, index) => {
+    const item = document.createElement("div");
+    item.className = "print-selection-item";
+    const image = document.createElement("img");
+    image.src = result.src;
+    image.alt = `Hasil pilihan ${index + 1}`;
+    const sizes = document.createElement("div");
+    sizes.className = "print-selection-sizes";
+    for (const [key, label] of [["printWidthMm", "Lebar (cm)"], ["printHeightMm", "Tinggi (cm)"]]) {
+      const field = document.createElement("label");
+      field.textContent = label;
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "0.5";
+      input.max = "30";
+      input.step = "0.1";
+      input.value = (result[key] / 10).toFixed(1);
+      input.setAttribute("aria-label", `${label} hasil ${index + 1}`);
+      input.addEventListener("input", () => {
+        result[key] = input.valueAsNumber * 10;
+        renderPrintSizeInfo();
+      });
+      sizes.append(field, input);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "btn btn-secondary";
+    remove.textContent = `Hapus ${index + 1}`;
+    remove.setAttribute("aria-label", `Hapus hasil pilihan ${index + 1}`);
+    remove.addEventListener("click", () => {
+      selectedPrintResults.splice(index, 1);
+      renderPrintSelection();
+      renderPrintSizeInfo();
+    });
+    item.append(image, sizes, remove);
+    list.appendChild(item);
+  });
+}
+
+function renderPrintSheetPreview(layout, results) {
+  const sheet = document.getElementById("printSheetPreview");
+  sheet.replaceChildren();
+  sheet.style.aspectRatio = `${layout.pageW} / ${layout.pageH}`;
+  sheet.style.maxWidth = `${320 * layout.pageW / layout.pageH}px`;
+  for (const [index, result] of results.entries()) {
+    const placement = layout.placements[index];
+    const image = document.createElement("img");
+    image.src = result.src;
+    image.alt = `Foto ${index + 1}, ${formatSize(placement.width, placement.height)}`;
+    image.style.left = `${100 * placement.x / layout.pageW}%`;
+    image.style.top = `${100 * placement.y / layout.pageH}%`;
+    image.style.width = `${100 * placement.width / layout.pageW}%`;
+    image.style.height = `${100 * placement.height / layout.pageH}%`;
+    sheet.appendChild(image);
+  }
+}
+
+function getManualPrintLayout(results) {
+  const first = results[0];
+  const base = getPrintLayout(first.width, first.height, 1);
+  const portraitW = Math.min(base.pageW, base.pageH);
+  const portraitH = Math.max(base.pageW, base.pageH);
+  const orientations = [[portraitW, portraitH], [portraitH, portraitW]];
+
+  const pack = (pageW, pageH) => {
+    const placements = [];
+    let x = 0;
+    let y = 0;
+    let rowHeight = 0;
+    let fits = true;
+    let overflow = 0;
+    for (const result of results) {
+      const width = result.printWidthMm;
+      const height = result.printHeightMm;
+      if (width > pageW || height > pageH) {
+        fits = false;
+        overflow += Math.max(0, width - pageW) * height +
+          Math.max(0, height - pageH) * width;
+      }
+      if (x + width > pageW) {
+        x = 0;
+        y += rowHeight;
+        rowHeight = 0;
+      }
+      if (y + height > pageH) {
+        fits = false;
+        overflow += (y + height - pageH) * width;
+      }
+      placements.push({ x, y, width, height });
+      x += width;
+      rowHeight = Math.max(rowHeight, height);
+    }
+    return {
+      placements,
+      fits,
+      overflow,
+      usedArea: placements.reduce((sum, item) => sum + item.width * item.height, 0),
+    };
+  };
+
+  const candidates = orientations.map(([pageW, pageH]) => ({
+    pageW,
+    pageH,
+    ...pack(pageW, pageH),
+  }));
+  const fitting = candidates.filter((candidate) => candidate.fits);
+  const chosen = (fitting.length ? fitting : candidates).sort((a, b) => {
+    if (a.fits !== b.fits) return a.fits ? -1 : 1;
+    if (!a.fits) return a.overflow - b.overflow;
+    return b.usedArea / (b.pageW * b.pageH) - a.usedArea / (a.pageW * a.pageH);
+  })[0];
+  return {
+    paper: base.paper,
+    copies: results.length,
+    pageW: chosen.pageW,
+    pageH: chosen.pageH,
+    placements: chosen.placements,
+    fits: chosen.fits,
+    columns: 0,
+    rows: chosen.placements.length,
+  };
 }
 
 function renderPrintSizeInfo() {
   const list = document.getElementById("printSizeList");
-  if (!list || !printCanvasSize) return;
-  const { width, height } = printCanvasSize;
-  const layout = getPrintLayout(width, height);
-  const dpi = Math.round(25.4 / layout.mmPerPx);
+  const isSelected = document.getElementById("printContentSelect").value === "selected";
+  document.getElementById("printCopiesSettings").hidden = isSelected;
+  document.getElementById("printCopiesSelect").disabled = isSelected;
+  const results = getPrintResults();
+  if (!list || !results.length) return;
+  const { width, height } = results[0];
+  const invalidSize = isSelected && results.some((result) =>
+    !Number.isFinite(result.printWidthMm) ||
+    !Number.isFinite(result.printHeightMm) ||
+    result.printWidthMm < 5 ||
+    result.printHeightMm < 5 ||
+    result.printWidthMm > 300 ||
+    result.printHeightMm > 300,
+  );
+  const layout = invalidSize
+    ? { ...getPrintLayout(width, height, 1), copies: results.length }
+    : isSelected
+    ? getManualPrintLayout(results)
+    : getPrintLayout(width, height, results.length);
+  if (!invalidSize) renderPrintSheetPreview(layout, results);
+  const dpi = layout.mmPerPx ? Math.round(25.4 / layout.mmPerPx) : 0;
+  const sizeLabel = isSelected ? "Ukuran tiap hasil" : "Ukuran tiap hasil";
   const rows = layout.paper
     ? [
         ["Ukuran kertas", formatSize(layout.pageW, layout.pageH, layout.paper.cmDecimals)],
-        ["Ukuran foto di kertas", formatSize(layout.imageW, layout.imageH, layout.paper.cmDecimals)],
-        ["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`],
       ]
     : [
-        ["Ukuran hasil cetak", formatSize(layout.pageW, layout.pageH)],
-        ["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`],
+        ["Ukuran kertas", formatSize(layout.pageW, layout.pageH)],
       ];
+  if (isSelected) {
+    results.forEach((result, index) => {
+      rows.push([
+        `Foto ${index + 1}`,
+        invalidSize ? "Ukuran harus antara 0,5–30 cm" :
+          formatSize(result.printWidthMm, result.printHeightMm),
+      ]);
+    });
+  } else {
+    rows.push([sizeLabel, formatSize(layout.imageW, layout.imageH)]);
+    rows.push(["Resolusi file", `${width} × ${height} px (±${dpi} DPI)`]);
+  }
+  rows.splice(1, 0, ["Jumlah per lembar", `${layout.copies} hasil`]);
   list.replaceChildren();
   for (const [label, value] of rows) {
     const dt = document.createElement("dt");
@@ -1800,6 +2025,37 @@ function renderPrintSizeInfo() {
   }
 
   const paperEl = document.getElementById("printSizePaper");
+  const warning = document.getElementById("printLayoutWarning");
+  warning.textContent = invalidSize
+    ? "Ukuran tiap foto harus antara 0,5 cm dan 30 cm."
+    : layout.fits === false
+      ? "Ukuran foto pilihan tidak muat pada kertas. Kecilkan ukuran foto atau pilih kertas lebih besar."
+      : "";
+  document.getElementById("btnPrintResult").disabled = invalidSize || layout.fits === false;
+  if (invalidSize || layout.fits === false) {
+    paperEl.textContent = "";
+    return;
+  }
+  if (isSelected) {
+    const minDpi = Math.min(...results.map((result, index) => {
+      const placement = layout.placements[index];
+      const scale = Math.min(placement.width / result.width, placement.height / result.height);
+      return 25.4 / scale;
+    }));
+    const orientation = layout.pageW > layout.pageH ? "landscape" : "portrait";
+    paperEl.textContent = `Semua foto muat. Tata letak mengikuti urutan pilihan; orientasi ${orientation}. Foto dipaskan tanpa dipotong. Pilih kertas dan skala 100% di dialog printer.`;
+    if (minDpi < 150) paperEl.textContent += " Resolusi cetak rendah pada setidaknya satu foto.";
+    return;
+  }
+  if (layout.copies > 1) {
+    const orientation = layout.pageW > layout.pageH ? "landscape" : "portrait";
+    paperEl.textContent = `Tata letak ${layout.columns} kolom × ${layout.rows} baris. Pilih kertas yang sesuai, orientasi ${orientation}, dan skala 100% di dialog printer.`;
+    if (results.some((result) => {
+      const scale = Math.min(layout.imageW / result.width, layout.imageH / result.height);
+      return 25.4 / scale < 150;
+    })) paperEl.textContent += " Resolusi rendah, hasil cetak bisa kurang tajam.";
+    return;
+  }
   if (layout.paper) {
     const spareW = layout.pageW - layout.imageW;
     const spareH = layout.pageH - layout.imageH;
@@ -1845,6 +2101,7 @@ function schedulePreviewRender() {
     previewRenderTimer = null;
     previewRenderPromise = previewRenderPromise
       .then(() => renderFinalPhotobooth())
+      .then(() => refreshCurrentPrintImage())
       .catch((error) => {
         console.error("Gagal memperbarui pratinjau otomatis:", error);
         alert(error instanceof Error ? error.message : "Gagal memperbarui pratinjau.");
@@ -1858,6 +2115,7 @@ async function openPreviewModal() {
   try {
     await previewRenderPromise;
     await renderFinalPhotobooth();
+    refreshCurrentPrintImage();
     document.getElementById("previewModal").classList.remove("hidden");
   } catch (error) {
     console.error("Gagal memuat pratinjau:", error);
@@ -2533,17 +2791,54 @@ function bindEvents() {
     a.click();
   });
 
-  document.getElementById("btnPrintResult").addEventListener("click", () => {
-    const { width, height } = finalOutputCanvas;
-    if (!width || !height) return;
-    const { pageW: w, pageH: h } = getPrintLayout(width, height);
-    const pageStyle = document.createElement("style");
-    pageStyle.textContent = `@page { size: ${w.toFixed(1)}mm ${h.toFixed(1)}mm; margin: 0; }`;
-    document.head.appendChild(pageStyle);
-    window.addEventListener("afterprint", () => pageStyle.remove(), {
-      once: true,
-    });
-    window.print();
+  document.getElementById("btnPrintResult").addEventListener("click", async () => {
+    try {
+      if (document.getElementById("printContentSelect").value === "current") {
+        window.clearTimeout(previewRenderTimer);
+        previewRenderTimer = null;
+        await previewRenderPromise;
+        await renderFinalPhotobooth();
+        refreshCurrentPrintImage();
+      }
+      const results = getPrintResults();
+      if (!results.length) throw new Error("Hasil foto belum tersedia untuk dicetak.");
+      const isSelected = document.getElementById("printContentSelect").value === "selected";
+      const layout = isSelected
+        ? getManualPrintLayout(results)
+        : getPrintLayout(results[0].width, results[0].height, results.length);
+      if (!layout.fits) {
+        throw new Error("Ukuran foto pilihan tidak muat pada kertas. Kecilkan ukuran foto atau pilih kertas lebih besar.");
+      }
+      const images = await Promise.all(results.map((result) => loadImage(result.src)));
+      const sheet = document.getElementById("printSheet");
+      sheet.replaceChildren();
+      sheet.style.display = "block";
+      sheet.style.position = "fixed";
+      sheet.style.inset = "0";
+      sheet.style.width = "100%";
+      sheet.style.height = "100%";
+      for (const [index, image] of images.entries()) {
+        const placement = layout.placements[index];
+        image.style.position = "absolute";
+        image.style.left = `${placement.x}mm`;
+        image.style.top = `${placement.y}mm`;
+        image.style.width = `${placement.width}mm`;
+        image.style.height = `${placement.height}mm`;
+        sheet.appendChild(image);
+      }
+      const pageStyle = document.createElement("style");
+      pageStyle.textContent = `@page { size: ${layout.pageW}mm ${layout.pageH}mm; margin: 0; }`;
+      document.head.appendChild(pageStyle);
+      window.addEventListener("afterprint", () => {
+        pageStyle.remove();
+        sheet.replaceChildren();
+        sheet.removeAttribute("style");
+      }, { once: true });
+      window.print();
+    } catch (error) {
+      console.error("Gagal mencetak hasil:", error);
+      alert(error instanceof Error ? error.message : "Gagal mencetak hasil foto.");
+    }
   });
 }
 

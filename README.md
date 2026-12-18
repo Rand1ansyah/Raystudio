@@ -1,5 +1,25 @@
 # Raystudio
 
+## Mencetak beberapa hasil
+
+Pada pratinjau hasil, pilih ukuran kertas dan **Jumlah hasil per lembar** untuk
+mencetak salinan hasil yang sama. Untuk hasil berbeda, tekan **Tambahkan hasil
+ini ke pilihan cetak**, lakukan sesi foto berikutnya, lalu tambahkan hasilnya.
+Hingga delapan hasil dapat dipilih atau dihapus; pilihan hanya tersimpan selama
+halaman terbuka. Menu **Isi lembar cetak** beralih antara hasil pilihan dan
+salinan hasil saat ini.
+
+Pratinjau lembar menunjukkan susunan yang akan dicetak tanpa memotong gambar.
+Pada cetak salinan, hasil dengan rasio berbeda disesuaikan dalam kotak yang
+mengikuti rasio hasil. Pilih kertas dan orientasi yang sesuai serta skala 100% di
+dialog printer. Area yang tidak dapat dicetak bergantung pada printer; gunakan
+pencetakan tanpa tepi jika tersedia. Unduhan PNG/JPG tetap berisi satu hasil.
+
+Setiap hasil pilihan dapat diberi ukuran lebar dan tinggi manual dalam cm.
+Ukuran awal diisi otomatis, lalu dapat diubah satu per satu. Foto dipaskan ke
+kotak ukuran tanpa dipotong; ukuran yang tidak muat pada kertas akan ditandai
+dan pencetakan dinonaktifkan sampai ukuran atau kertas disesuaikan.
+
 ## Tema PNG di Supabase Storage
 
 Menu **Tambah Tema** dapat menyimpan bingkai PNG transparan sebagai overlay di
