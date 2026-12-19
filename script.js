@@ -558,7 +558,16 @@ function updateProgressUI() {
 }
 
 // Menangkap frame kamera dan melakukan center-crop presisi 3:2
-function captureFrame3to2() {
+async function captureFrame3to2() {
+  if (!state.simulationMode) {
+    if (videoFeed.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+        !videoFeed.videoWidth ||
+        !videoFeed.videoHeight) {
+      throw new Error("Frame kamera belum siap. Tunggu live-view aktif, lalu coba lagi.");
+    }
+    await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  }
+
   const outputW = 1500; // Resolusi cetak tajam 3:2
   const outputH = 1000;
   const canvas = document.createElement("canvas");
@@ -632,7 +641,14 @@ async function captureSingleSlot() {
   const timer = Math.max(1, parseInt(inputTimer.value, 10) || 3);
   await runCountdown(timer);
 
-  const dataUrl = captureFrame3to2();
+  let dataUrl;
+  try {
+    dataUrl = await captureFrame3to2();
+  } catch (error) {
+    alert(error instanceof Error ? error.message : "Frame kamera belum siap.");
+    state.isCapturingSequence = false;
+    return;
+  }
   state.photos[state.targetSlotIndex] = dataUrl;
 
   // Pindah ke slot kosong berikutnya jika ada
@@ -672,7 +688,13 @@ async function startAutoSession() {
     updateProgressUI();
 
     await runCountdown(timer);
-    state.photos[i] = captureFrame3to2();
+    try {
+      state.photos[i] = await captureFrame3to2();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Frame kamera belum siap.");
+      state.isCapturingSequence = false;
+      return false;
+    }
     renderSlots();
     updateProgressUI();
 
