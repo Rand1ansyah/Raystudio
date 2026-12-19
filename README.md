@@ -16,11 +16,11 @@
 Foto dikirim langsung antarbrowser melalui WebRTC dan tidak disimpan di
 Supabase. Supabase Realtime hanya meneruskan sinyal koneksi yang dienkripsi;
 siapa pun yang memiliki tautan dapat mengendalikan sesi dan melihat hasil.
-Koneksi langsung menggunakan Google STUN untuk menemukan alamat jaringan,
-sehingga layanan tersebut menerima alamat IP perangkat. Tanpa server relay,
-beberapa jaringan atau firewall tidak dapat terhubung; coba jaringan lain.
-Kedua perangkat membutuhkan internet. Pilih ukuran kertas dan pengaturan
-printer pada dialog cetak perangkat operator.
+Koneksi menggunakan STUN dan relay TURN publik sebagai fallback agar dapat
+bekerja di jaringan yang berbeda. Untuk penggunaan tetap atau jaringan
+ketat, isi `operatorTurnServers` pada `supabase-config.js` dengan TURN server
+berdasarkan kredensial penyedia Anda. Kedua perangkat membutuhkan internet.
+Pilih ukuran kertas dan pengaturan printer pada dialog cetak perangkat operator.
 
 ## Melihat foto dalam layar penuh
 

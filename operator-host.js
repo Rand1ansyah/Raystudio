@@ -123,10 +123,16 @@
         catch (error) { console.error("Perintah operator tidak valid:", error); }
       };
       peer.onconnectionstatechange = () => {
-        if (["failed", "closed", "disconnected"].includes(peer.connectionState)) {
-          peer.close();
+        if (peer.connectionState === "closed") {
           peers.delete(message.id);
           sendStatus();
+          return;
+        }
+        if (peer.connectionState === "failed") {
+          peer.close();
+          peers.delete(message.id);
+          statusError = "Koneksi operator gagal. Periksa jaringan atau firewall perangkat.";
+          status.textContent = statusError;
         }
       };
       try {

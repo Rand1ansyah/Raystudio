@@ -1007,7 +1007,7 @@
         </div>
         <div class="modal-body operator-host-panel">
           <p>Bagikan tautan rahasia ini hanya kepada operator. Foto dikirim langsung ke perangkat operator, tidak disimpan di Supabase.</p>
-          <p>Koneksi langsung memakai Google STUN untuk menemukan alamat jaringan dan dapat gagal di beberapa jaringan.</p>
+          <p>Koneksi memakai STUN dan relay TURN untuk perangkat yang berada di jaringan berbeda atau dibatasi firewall.</p>
           <button class="btn btn-primary" id="btnStartOperator" type="button">Aktifkan Operator</button>
           <label for="operatorLink">Tautan operator</label>
           <input id="operatorLink" type="text" readonly />
@@ -1018,9 +1018,9 @@
       </div>
     </div>
     <div id="printSheet" aria-hidden="true"></div>
-    <script src="supabase-config.js?v=20261219-3"></script>
+    <script src="supabase-config.js?v=20261219-4"></script>
     <script src="script.js?v=20261219-3"></script>
-    <script src="operator-connection.js?v=20261219-3"></script>
-    <script src="operator-host.js?v=20261219-5"></script>
+    <script src="operator-connection.js?v=20261219-4"></script>
+    <script src="operator-host.js?v=20261219-6"></script>
   </body>
 </html>

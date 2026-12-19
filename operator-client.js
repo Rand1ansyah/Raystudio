@@ -14,9 +14,11 @@
   let connectionTimer = null;
   let transfer = null;
   let previousState = "";
+  let disconnectedTimer = null;
 
   function disconnect(message) {
     clearTimeout(connectionTimer);
+    clearTimeout(disconnectedTimer);
     signal?.close();
     signal = null;
     peer?.close();
@@ -138,8 +140,18 @@
         };
       };
       peer.onconnectionstatechange = () => {
-        if (peer && ["failed", "disconnected"].includes(peer.connectionState)) {
-          disconnect("Koneksi langsung gagal atau terputus. Coba jaringan lain.");
+        if (!peer) return;
+        if (peer.connectionState === "failed") {
+          disconnect("Koneksi langsung gagal. Periksa jaringan, firewall, atau relay TURN.");
+        } else if (peer.connectionState === "disconnected") {
+          clearTimeout(disconnectedTimer);
+          disconnectedTimer = setTimeout(() => {
+            if (peer?.connectionState === "disconnected") {
+              disconnect("Koneksi operator terputus. Coba jaringan lain.");
+            }
+          }, 10000);
+        } else if (peer.connectionState === "connected") {
+          clearTimeout(disconnectedTimer);
         }
       };
       signal = new OperatorSignal(room, key, async (message) => {

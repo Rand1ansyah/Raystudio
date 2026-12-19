@@ -1,4 +1,22 @@
-const OPERATOR_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+const OPERATOR_ICE_SERVERS = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun1.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+  ...(Array.isArray(SUPABASE_CONFIG?.operatorTurnServers)
+    ? SUPABASE_CONFIG.operatorTurnServers
+    : [
+        {
+          urls: [
+            "turn:openrelay.metered.ca:80",
+            "turn:openrelay.metered.ca:80?transport=tcp",
+            "turn:openrelay.metered.ca:443",
+            "turns:openrelay.metered.ca:443?transport=tcp",
+          ],
+          username: "openrelayproject",
+          credential: "openrelayproject",
+        },
+      ]),
+];
 
 function operatorBase64(bytes) {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -24,6 +42,7 @@ class OperatorSignal {
     url.protocol = "wss:";
     url.pathname = "/realtime/v1/websocket";
     url.searchParams.set("apikey", SUPABASE_CONFIG.key);
+    url.searchParams.set("vsn", "1.0.0");
     this.socket = new WebSocket(url);
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error("Koneksi sinyal tidak merespons.")), 10000);
