@@ -816,7 +816,6 @@ body {
   font-weight: 600;
 }
 
-
 .camera-toolbar {
   display: flex;
   justify-content: space-between;
@@ -2128,7 +2127,6 @@ body {
     object-fit: contain;
   }
 }
-
 
 .modal-theme-picker {
   max-width: 560px;

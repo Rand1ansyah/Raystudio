@@ -551,10 +551,14 @@ function updateProgressUI() {
 // Menangkap frame kamera dan melakukan center-crop presisi 3:2
 async function captureFrame3to2() {
   if (!state.simulationMode) {
-    if (videoFeed.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-        !videoFeed.videoWidth ||
-        !videoFeed.videoHeight) {
-      throw new Error("Frame kamera belum siap. Tunggu live-view aktif, lalu coba lagi.");
+    if (
+      videoFeed.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
+      !videoFeed.videoWidth ||
+      !videoFeed.videoHeight
+    ) {
+      throw new Error(
+        "Frame kamera belum siap. Tunggu live-view aktif, lalu coba lagi.",
+      );
     }
     await new Promise((resolve) => requestAnimationFrame(() => resolve()));
   }
@@ -682,7 +686,9 @@ async function startAutoSession() {
     try {
       state.photos[i] = await captureFrame3to2();
     } catch (error) {
-      alert(error instanceof Error ? error.message : "Frame kamera belum siap.");
+      alert(
+        error instanceof Error ? error.message : "Frame kamera belum siap.",
+      );
       state.isCapturingSequence = false;
       return false;
     }
@@ -2378,7 +2384,9 @@ function bindEvents() {
     }
   });
 
-  document.getElementById("btnClosePhotoViewer").addEventListener("click", closePhotoViewer);
+  document
+    .getElementById("btnClosePhotoViewer")
+    .addEventListener("click", closePhotoViewer);
   btnPreviousPhoto.addEventListener("click", () => movePhotoViewer(-1));
   btnNextPhoto.addEventListener("click", () => movePhotoViewer(1));
   document.getElementById("btnRetakePhoto").addEventListener("click", () => {
@@ -2512,12 +2520,14 @@ function bindEvents() {
     syncDecorationColorSwatches();
     schedulePreviewRender();
   });
-  document.getElementById("btnResetPatternColor").addEventListener("click", () => {
-    state.patternColor = null;
-    patternColorInput.value = getActiveTheme().accentColor;
-    syncDecorationColorSwatches();
-    schedulePreviewRender();
-  });
+  document
+    .getElementById("btnResetPatternColor")
+    .addEventListener("click", () => {
+      state.patternColor = null;
+      patternColorInput.value = getActiveTheme().accentColor;
+      syncDecorationColorSwatches();
+      schedulePreviewRender();
+    });
 
   document.querySelectorAll('input[name="frameSticker"]').forEach((input) => {
     input.addEventListener("change", () => {
