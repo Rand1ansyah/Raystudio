@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Pengujian foto layar penuh</title>
+<pre id="result">Menjalankan pengujian...</pre>
+<iframe id="app" src="../index.html" hidden></iframe>
+<script>
+  document.getElementById("app").addEventListener("load", async (event) => {
+    const app = event.target.contentWindow;
+    const doc = app.document;
+    const result = document.getElementById("result");
+    const assert = (condition, message) => {
+      if (!condition) throw new Error(message);
+    };
+
+    try {
+      const photo = doc.createElement("canvas");
+      photo.width = 3;
+      photo.height = 2;
+      photo.getContext("2d").fillRect(0, 0, 3, 2);
+      app.testPhoto = photo.toDataURL();
+      app.setPhotoCount(3);
+      app.eval("state.photos = [testPhoto, null, testPhoto]");
+      app.renderSlots();
+      app.updateProgressUI();
+      const modal = doc.getElementById("previewModal");
+      const originalParent = modal.parentNode;
+      let fullscreen = null;
+      Object.defineProperty(doc, "fullscreenElement", { get: () => fullscreen });
+      fullscreen = doc.getElementById("cameraColumn");
+      doc.dispatchEvent(new Event("fullscreenchange"));
+      assert(fullscreen.contains(modal), "Pratinjau harus berada di dalam layar penuh.");
+
+      doc.querySelector(".slot-item").click();
+      assert(!doc.getElementById("photoViewer").classList.contains("hidden"),
+        "Foto terisi harus membuka penampil.");
+      assert(doc.getElementById("btnPreviousPhoto").disabled,
+        "Foto pertama tidak memiliki foto sebelumnya.");
+      doc.getElementById("btnNextPhoto").click();
+      assert(doc.getElementById("photoViewerPosition").textContent === "Foto 3 / 3",
+        "Navigasi harus melewati slot kosong.");
+      assert(doc.getElementById("btnNextPhoto").disabled,
+        "Foto terakhir tidak memiliki foto berikutnya.");
+      doc.getElementById("btnRetakePhoto").click();
+      assert(app.eval("state.targetSlotIndex") === 2, "Ambil ulang harus memilih foto yang dilihat.");
+      assert(doc.getElementById("photoViewer").classList.contains("hidden"),
+        "Ambil ulang harus menutup penampil.");
+
+      doc.querySelectorAll(".slot-item")[1].click();
+      assert(app.eval("state.targetSlotIndex") === 1, "Slot kosong harus tetap dapat dipilih.");
+      app.runCountdown = async () => {};
+      app.captureFrame3to2 = () => app.testPhoto;
+      await app.captureSingleSlot();
+      for (let i = 0; i < 100 && modal.classList.contains("hidden"); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert(!modal.classList.contains("hidden"), "Foto terakhir harus membuka hasil otomatis.");
+      assert(fullscreen.contains(modal), "Hasil otomatis harus terlihat di layar penuh.");
+      fullscreen = null;
+      doc.dispatchEvent(new Event("fullscreenchange"));
+      assert(modal.parentNode === originalParent, "Pratinjau harus kembali setelah keluar layar penuh.");
+      assert(!modal.classList.contains("hidden"), "Pratinjau terbuka harus tetap terlihat saat keluar.");
+      result.textContent = "PASS: navigasi, ambil ulang, slot kosong, hasil otomatis, dan keluar layar penuh.";
+      result.dataset.status = "pass";
+    } catch (error) {
+      result.textContent = `FAIL: ${error.message}`;
+      result.dataset.status = "fail";
+      console.error(error);
+    }
+  });
+</script>
+</html>

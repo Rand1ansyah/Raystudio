@@ -3,12 +3,6 @@
 // =========================================================
 
 const STORAGE_KEY_THEMES = "raystudio_photobooth_themes_v1";
-// Anon key bersifat publik; akses dibatasi oleh policy Storage di Supabase.
-const SUPABASE_CONFIG = {
-  url: "https://hthqbbdghgntvlypmslh.supabase.co",
-  key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh0aHFiYmRnaGdudHZseXBtc2xoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYwMTg0NzksImV4cCI6MjExMTU5NDQ3OX0.oF9LXnGh2wNKtG795GSKoKyDCQtzalembr2_BAWvUNQ",
-  bucket: "frame_photobooth",
-};
 const DRIVE_CLIENT_ID_STORAGE_KEY = "raystudio_photobooth_drive_client_id_v1";
 const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
@@ -108,6 +102,17 @@ const selectLayout = document.getElementById("selectLayout");
 const inputTimer = document.getElementById("inputTimer");
 const inputCaption = document.getElementById("inputCaption");
 const slotsContainer = document.getElementById("slotsContainer");
+const photoResultsHeading = document.getElementById("photoResultsHeading");
+const photoViewer = document.getElementById("photoViewer");
+const photoViewerImage = document.getElementById("photoViewerImage");
+const photoViewerPosition = document.getElementById("photoViewerPosition");
+const btnPreviousPhoto = document.getElementById("btnPreviousPhoto");
+const btnNextPhoto = document.getElementById("btnNextPhoto");
+const btnFullscreenPreview = document.getElementById("btnFullscreenPreview");
+const previewModal = document.getElementById("previewModal");
+const previewModalParent = previewModal.parentNode;
+const previewModalNextSibling = previewModal.nextSibling;
+let viewedPhotoIndex = null;
 const progressText = document.getElementById("progressText");
 const progressFill = document.getElementById("progressFill");
 const btnOpenPreview = document.getElementById("btnOpenPreview");
@@ -463,8 +468,15 @@ function setPhotoCount(count, forcedLayout = null) {
 function renderSlots() {
   slotsContainer.innerHTML = "";
   for (let i = 0; i < state.photoCount; i++) {
-    const slotDiv = document.createElement("div");
+    const slotDiv = document.createElement("button");
+    slotDiv.type = "button";
     slotDiv.className = "slot-item";
+    slotDiv.setAttribute(
+      "aria-label",
+      state.photos[i] && document.fullscreenElement === cameraColumn
+        ? `Lihat foto ${i + 1}`
+        : `Pilih slot ${i + 1} untuk ambil ulang`,
+    );
     if (state.photos[i]) slotDiv.classList.add("filled");
     if (i === state.targetSlotIndex) slotDiv.classList.add("active-target");
 
@@ -476,7 +488,10 @@ function renderSlots() {
 
       const badge = document.createElement("span");
       badge.className = "slot-retake-badge";
-      badge.textContent = `#${i + 1} Retake`;
+      badge.textContent =
+        document.fullscreenElement === cameraColumn
+          ? `#${i + 1} Lihat`
+          : `#${i + 1} Retake`;
       slotDiv.appendChild(badge);
     } else {
       const lbl = document.createElement("span");
@@ -487,11 +502,49 @@ function renderSlots() {
 
     slotDiv.addEventListener("click", () => {
       if (state.isCapturingSequence) return;
+      if (state.photos[i] && document.fullscreenElement === cameraColumn) {
+        showPhotoViewer(i);
+        return;
+      }
       state.targetSlotIndex = i;
       renderSlots();
+      updateProgressUI();
     });
 
     slotsContainer.appendChild(slotDiv);
+  }
+}
+
+function showPhotoViewer(index) {
+  const wasHidden = photoViewer.classList.contains("hidden");
+  viewedPhotoIndex = index;
+  photoViewerImage.src = state.photos[index];
+  photoViewerImage.alt = `Foto ${index + 1}`;
+  photoViewerPosition.textContent = `Foto ${index + 1} / ${state.photoCount}`;
+  btnPreviousPhoto.disabled = !state.photos.slice(0, index).some(Boolean);
+  btnNextPhoto.disabled = !state.photos.slice(index + 1).some(Boolean);
+  photoViewer.classList.remove("hidden");
+  if (wasHidden) document.getElementById("btnClosePhotoViewer").focus();
+}
+
+function closePhotoViewer() {
+  if (!photoViewer.classList.contains("hidden")) {
+    slotsContainer.children[viewedPhotoIndex]?.focus();
+  }
+  photoViewer.classList.add("hidden");
+  viewedPhotoIndex = null;
+}
+
+function movePhotoViewer(direction) {
+  for (
+    let index = viewedPhotoIndex + direction;
+    index >= 0 && index < state.photos.length;
+    index += direction
+  ) {
+    if (state.photos[index]) {
+      showPhotoViewer(index);
+      return;
+    }
   }
 }
 
@@ -501,6 +554,7 @@ function updateProgressUI() {
   const pct = (filledCount / state.photoCount) * 100;
   progressFill.style.width = `${pct}%`;
   btnOpenPreview.disabled = filledCount === 0;
+  btnFullscreenPreview.disabled = filledCount === 0;
 }
 
 // Menangkap frame kamera dan melakukan center-crop presisi 3:2
@@ -589,11 +643,13 @@ async function captureSingleSlot() {
 
   renderSlots();
   updateProgressUI();
-  state.isCapturingSequence = false;
-
   // Jika semua slot sudah penuh, otomatis buka pratinjau
-  if (state.photos.every(Boolean)) {
-    openPreviewModal();
+  try {
+    if (state.photos.every(Boolean)) {
+      await openPreviewModal();
+    }
+  } finally {
+    state.isCapturingSequence = false;
   }
 }
 
@@ -626,8 +682,11 @@ async function startAutoSession() {
     }
   }
 
-  state.isCapturingSequence = false;
-  openPreviewModal();
+  try {
+    return await openPreviewModal();
+  } finally {
+    state.isCapturingSequence = false;
+  }
 }
 
 // =========================================================
@@ -2189,6 +2248,7 @@ function schedulePreviewRender() {
     previewRenderPromise = previewRenderPromise
       .then(() => renderFinalPhotobooth())
       .then(() => refreshCurrentPrintImage())
+      .then(() => window.dispatchEvent(new Event("raystudio-result-ready")))
       .catch((error) => {
         console.error("Gagal memperbarui pratinjau otomatis:", error);
         alert(
@@ -2208,6 +2268,8 @@ async function openPreviewModal() {
     await renderFinalPhotobooth();
     refreshCurrentPrintImage();
     document.getElementById("previewModal").classList.remove("hidden");
+    window.dispatchEvent(new Event("raystudio-result-ready"));
+    return true;
   } catch (error) {
     console.error("Gagal memuat pratinjau:", error);
     alert(
@@ -2215,6 +2277,7 @@ async function openPreviewModal() {
         ? error.message
         : "Gagal memuat pratinjau. Periksa koneksi dan akses gambar tema.",
     );
+    return false;
   }
 }
 
@@ -2483,9 +2546,16 @@ function bindEvents() {
     cameraColumn.classList.toggle("fullscreen-active", isFullscreen);
     if (isFullscreen) {
       photoResultsPanel.append(captureButtons);
+      cameraColumn.append(previewModal);
     } else {
       captureControls.append(captureButtons);
+      previewModalParent.insertBefore(previewModal, previewModalNextSibling);
+      closePhotoViewer();
     }
+    photoResultsHeading.textContent = isFullscreen
+      ? "Hasil Foto (Klik untuk Melihat)"
+      : "Hasil Foto (Klik untuk Ambil Ulang)";
+    renderSlots();
     btnFullscreenCamera.setAttribute("aria-pressed", String(isFullscreen));
     btnFullscreenCamera.textContent = isFullscreen ? "⤢" : "⛶ Layar Penuh";
     btnFullscreenCamera.setAttribute(
@@ -2499,6 +2569,24 @@ function bindEvents() {
       cameraFullscreenStatus.textContent = "";
       cameraFullscreenStatus.classList.add("hidden");
     }
+  });
+
+  document.getElementById("btnClosePhotoViewer").addEventListener("click", closePhotoViewer);
+  btnPreviousPhoto.addEventListener("click", () => movePhotoViewer(-1));
+  btnNextPhoto.addEventListener("click", () => movePhotoViewer(1));
+  document.getElementById("btnRetakePhoto").addEventListener("click", () => {
+    state.targetSlotIndex = viewedPhotoIndex;
+    closePhotoViewer();
+    renderSlots();
+    updateProgressUI();
+    slotsContainer.children[state.targetSlotIndex]?.focus();
+  });
+  btnFullscreenPreview.addEventListener("click", openPreviewModal);
+  document.addEventListener("keydown", (event) => {
+    if (photoViewer.classList.contains("hidden")) return;
+    if (event.key === "Escape") closePhotoViewer();
+    if (event.key === "ArrowLeft") movePhotoViewer(-1);
+    if (event.key === "ArrowRight") movePhotoViewer(1);
   });
 
   chkMirror.addEventListener("change", (e) => {
@@ -2850,7 +2938,6 @@ function bindEvents() {
     });
 
   // Modal Preview & Download
-  const previewModal = document.getElementById("previewModal");
   btnOpenPreview.addEventListener("click", openPreviewModal);
   document
     .getElementById("btnClosePreviewModal")

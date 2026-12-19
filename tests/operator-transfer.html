@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<title>Pengujian pengiriman operator</title>
+<pre id="result">Menjalankan pengujian...</pre>
+<script src="../supabase-config.js"></script>
+<script src="../operator-connection.js"></script>
+<script>
+  (async () => {
+    const result = document.getElementById("result");
+    const assert = (condition, message) => {
+      if (!condition) throw new Error(message);
+    };
+    try {
+      const messages = [];
+      const channel = {
+        readyState: "open",
+        bufferedAmount: 0,
+        send: (message) => messages.push(JSON.parse(message)),
+      };
+      const files = ["a".repeat(25001), "b".repeat(12000), "c".repeat(36001)];
+      await operatorSendResult(channel, files.slice(0, -1), files[files.length - 1]);
+      assert(messages[0].type === "result-start", "Pengiriman harus diawali metadata.");
+      assert(messages[messages.length - 1].type === "result-end", "Pengiriman harus diakhiri penanda selesai.");
+      const reconstructed = files.map(() => "");
+      for (const message of messages.slice(1, -1)) {
+        assert(message.type === "result-part" && message.data.length <= 12000,
+          "Potongan foto harus sesuai batas ukuran.");
+        assert(message.transfer === messages[0].transfer, "ID transfer harus konsisten.");
+        reconstructed[message.index] += message.data;
+      }
+      assert(reconstructed.every((value, index) => value === files[index]),
+        "Semua foto harus diterima lengkap dan berurutan.");
+      channel.readyState = "closed";
+      let failed = false;
+      try {
+        await operatorSendResult(channel, ["photo"], "final");
+      } catch {
+        failed = true;
+      }
+      assert(failed, "Koneksi yang terputus harus menghasilkan kesalahan.");
+      result.textContent = "PASS: pengiriman foto bertahap dan koneksi terputus.";
+      result.dataset.status = "pass";
+    } catch (error) {
+      result.textContent = `FAIL: ${error.message}`;
+      result.dataset.status = "fail";
+      console.error(error);
+    }
+  })();
+</script>
+</html>
