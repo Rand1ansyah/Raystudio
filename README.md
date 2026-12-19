@@ -1,27 +1,5 @@
 # Raystudio
 
-## Operator jarak jauh
-
-1. Buka aplikasi photobooth melalui HTTPS, buka kamera, dan atur template.
-   Di perangkat photobooth pilih **Operator Jarak Jauh**, lalu **Aktifkan
-   Operator**. Salin tautan rahasia dan kirim hanya kepada operator tepercaya.
-2. Buka tautan tersebut di laptop atau HP operator. Beberapa operator dapat
-   terhubung sekaligus. Tekan **Mulai Foto** untuk menjalankan sesi otomatis.
-   Foto satuan dan hasil photobooth muncul setelah sesi selesai; keduanya dapat
-   dicetak atau diunduh pada perangkat operator.
-3. Biarkan halaman photobooth tetap terbuka dan kamera aktif. Gunakan
-   **Putuskan Semua Operator** untuk mengakhiri akses. Membuka koneksi baru
-   menghasilkan tautan baru.
-
-Foto dikirim langsung antarbrowser melalui WebRTC dan tidak disimpan di
-Supabase. Supabase Realtime hanya meneruskan sinyal koneksi yang dienkripsi;
-siapa pun yang memiliki tautan dapat mengendalikan sesi dan melihat hasil.
-Koneksi menggunakan STUN dan relay TURN publik sebagai fallback agar dapat
-bekerja di jaringan yang berbeda. Untuk penggunaan tetap atau jaringan
-ketat, isi `operatorTurnServers` pada `supabase-config.js` dengan TURN server
-berdasarkan kredensial penyedia Anda. Kedua perangkat membutuhkan internet.
-Pilih ukuran kertas dan pengaturan printer pada dialog cetak perangkat operator.
-
 ## Melihat foto dalam layar penuh
 
 Pada layar penuh kamera, klik foto di samping untuk melihatnya dalam ukuran

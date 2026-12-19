@@ -2248,7 +2248,6 @@ function schedulePreviewRender() {
     previewRenderPromise = previewRenderPromise
       .then(() => renderFinalPhotobooth())
       .then(() => refreshCurrentPrintImage())
-      .then(() => window.dispatchEvent(new Event("raystudio-result-ready")))
       .catch((error) => {
         console.error("Gagal memperbarui pratinjau otomatis:", error);
         alert(
@@ -2268,7 +2267,6 @@ async function openPreviewModal() {
     await renderFinalPhotobooth();
     refreshCurrentPrintImage();
     document.getElementById("previewModal").classList.remove("hidden");
-    window.dispatchEvent(new Event("raystudio-result-ready"));
     return true;
   } catch (error) {
     console.error("Gagal memuat pratinjau:", error);
