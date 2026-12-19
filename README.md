@@ -1,5 +1,22 @@
 # Raystudio
 
+## Kamera Sony ZV-E10M2
+
+Browser tidak menerima live view langsung dari Creators' App atau koneksi Wi-Fi
+Sony. Hubungkan kamera sebagai sumber UVC melalui salah satu cara berikut:
+
+1. Aktifkan mode **USB Streaming** / **USB Webcam** pada ZV-E10M2, sambungkan
+   lewat kabel USB yang mendukung data ke perangkat, lalu tekan **Muat Ulang
+   Kamera**.
+2. Untuk HDMI, gunakan kartu capture yang dikenali oleh browser sebagai input
+   UVC (misalnya Cam Link atau Elgato), aktifkan live view pada kamera, lalu
+   sambungkan kartu capture.
+
+Gunakan HTTPS atau localhost. Safari/iPad memerlukan izin Kamera dan perangkat
+UVC yang kompatibel. Wi-Fi kamera dan kabel USB power-only tidak menyediakan
+stream video browser. Nama perangkat yang mengandung Sony, ZV-E10, Capture,
+Cam Link, atau UVC dipilih otomatis saat perangkat pertama kali dibuka.
+
 ## Melihat foto dalam layar penuh
 
 Pada layar penuh kamera, klik foto di samping untuk melihatnya dalam ukuran
