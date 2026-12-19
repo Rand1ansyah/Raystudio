@@ -1,5 +1,12 @@
 # Raystudio
 
+## Warna pola latar
+
+Pada pratinjau hasil, pilih **Background Pattern** dan **Warna Pola** untuk
+mengubah warna pola. **Ikuti Warna Tema** mengembalikan warna aksen tema;
+memilih tema lain juga mengembalikannya. Pola hanya terlihat di bagian latar
+yang tidak tertutup foto atau desain PNG.
+
 ## Melihat foto dalam layar penuh
 
 Pada layar penuh kamera, klik foto di samping untuk melihatnya dalam ukuran

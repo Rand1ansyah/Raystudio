@@ -3,8 +3,6 @@
 // =========================================================
 
 const STORAGE_KEY_THEMES = "raystudio_photobooth_themes_v1";
-const DRIVE_CLIENT_ID_STORAGE_KEY = "raystudio_photobooth_drive_client_id_v1";
-const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 
 // Tema Bawaan Studio
 const DEFAULT_THEMES = [
@@ -71,6 +69,7 @@ const state = {
   backgroundColor: "#ffffff",
   fontColor: "#0f172a",
   backgroundPattern: "none",
+  patternColor: null,
   stickers: [],
 };
 
@@ -122,16 +121,9 @@ const fontColorInput = document.getElementById("fontColorInput");
 const backgroundPatternSelect = document.getElementById(
   "backgroundPatternSelect",
 );
-const driveClientIdInput = document.getElementById("driveClientId");
-const btnConnectDrive = document.getElementById("btnConnectDrive");
-const btnSaveToDrive = document.getElementById("btnSaveToDrive");
-const driveSyncStatus = document.getElementById("driveSyncStatus");
+const patternColorInput = document.getElementById("patternColorInput");
 let previewRenderTimer = null;
 let previewRenderPromise = Promise.resolve();
-let driveAccessToken = null;
-let driveAccessTokenExpiresAt = 0;
-let driveConnectedClientId = "";
-let googleIdentityServicesPromise = null;
 
 // =========================================================
 // INISIALISASI
@@ -142,8 +134,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   backgroundColorInput.value = state.backgroundColor;
   state.fontColor = getActiveTheme().textColor;
   fontColorInput.value = state.fontColor;
-  driveClientIdInput.value =
-    localStorage.getItem(DRIVE_CLIENT_ID_STORAGE_KEY) || "";
+  patternColorInput.value = getActiveTheme().accentColor;
   renderThemeSelector();
   renderSavedThemesList();
   setPhotoCount(3, "strip");
@@ -837,6 +828,8 @@ function selectTheme(theme) {
   backgroundColorInput.value = theme.bgColor;
   state.fontColor = theme.textColor;
   fontColorInput.value = theme.textColor;
+  state.patternColor = null;
+  patternColorInput.value = theme.accentColor;
   syncDecorationColorSwatches();
   applyThemePhotoCount(theme);
   renderThemeSelector();
@@ -1240,6 +1233,8 @@ function loadImage(src) {
 }
 
 function syncDecorationColorSwatches() {
+  document.getElementById("patternColorValue").textContent =
+    patternColorInput.value.toUpperCase();
   const palettes = [
     {
       input: backgroundColorInput,
@@ -1610,7 +1605,7 @@ async function renderOverlayPhotobooth(theme, overlay, areas) {
   drawBackgroundPattern(
     ctx,
     state.backgroundPattern,
-    theme.accentColor,
+    state.patternColor || theme.accentColor,
     width,
     height,
   );
@@ -1693,7 +1688,7 @@ async function renderFinalPhotobooth() {
   drawBackgroundPattern(
     ctx,
     state.backgroundPattern,
-    theme.accentColor,
+    state.patternColor || theme.accentColor,
     canvasW,
     canvasH,
   );
@@ -2301,214 +2296,6 @@ async function openPreviewModal() {
   }
 }
 
-function isSupportedDriveOrigin() {
-  return (
-    window.location.protocol === "https:" ||
-    (window.location.protocol === "http:" &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname))
-  );
-}
-
-function setDriveSyncStatus(message, stateName = "info") {
-  driveSyncStatus.textContent = message;
-  driveSyncStatus.dataset.state = stateName;
-}
-
-function loadGoogleIdentityServices() {
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  if (googleIdentityServicesPromise) return googleIdentityServicesPromise;
-
-  googleIdentityServicesPromise = new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => {
-      if (window.google?.accounts?.oauth2) resolve();
-      else reject(new Error("Layanan login Google tidak tersedia."));
-    };
-    script.onerror = () => {
-      script.remove();
-      reject(new Error("Tidak dapat memuat layanan login Google."));
-    };
-    document.head.appendChild(script);
-  }).catch((error) => {
-    googleIdentityServicesPromise = null;
-    throw error;
-  });
-
-  return googleIdentityServicesPromise;
-}
-
-function clearDriveConnection() {
-  driveAccessToken = null;
-  driveAccessTokenExpiresAt = 0;
-  driveConnectedClientId = "";
-  btnSaveToDrive.disabled = true;
-  btnConnectDrive.textContent = "Hubungkan Drive";
-}
-
-async function connectGoogleDrive() {
-  if (!isSupportedDriveOrigin()) {
-    setDriveSyncStatus(
-      "Drive perlu localhost/HTTPS. Jalankan python3 -m http.server 8000 di folder aplikasi, lalu buka http://localhost:8000.",
-      "error",
-    );
-    return;
-  }
-
-  const clientId = driveClientIdInput.value.trim();
-  if (!clientId) {
-    setDriveSyncStatus(
-      "Masukkan Google OAuth Client ID terlebih dahulu.",
-      "error",
-    );
-    driveClientIdInput.focus();
-    return;
-  }
-
-  if (!window.google?.accounts?.oauth2) {
-    btnConnectDrive.disabled = true;
-    setDriveSyncStatus("Memuat layanan login Google...");
-    try {
-      await loadGoogleIdentityServices();
-      setDriveSyncStatus(
-        "Layanan Google siap. Klik Hubungkan Drive sekali lagi.",
-      );
-    } catch (error) {
-      console.error("Gagal memuat layanan login Google:", error);
-      setDriveSyncStatus(error.message, "error");
-    } finally {
-      btnConnectDrive.disabled = false;
-    }
-    return;
-  }
-
-  btnConnectDrive.disabled = true;
-  setDriveSyncStatus("Menunggu persetujuan akun Google...");
-  try {
-    const tokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope: DRIVE_FILE_SCOPE,
-      callback: (tokenResponse) => {
-        btnConnectDrive.disabled = false;
-        if (tokenResponse.error || !tokenResponse.access_token) {
-          clearDriveConnection();
-          const reason =
-            tokenResponse.error_description ||
-            tokenResponse.error ||
-            "Google tidak memberikan token akses.";
-          setDriveSyncStatus(`Koneksi Drive gagal: ${reason}`, "error");
-          return;
-        }
-
-        driveAccessToken = tokenResponse.access_token;
-        driveAccessTokenExpiresAt =
-          Date.now() + (Number(tokenResponse.expires_in) || 3600) * 1000;
-        driveConnectedClientId = clientId;
-        btnConnectDrive.textContent = "Perbarui Koneksi";
-        btnSaveToDrive.disabled = false;
-        setDriveSyncStatus("Drive terhubung. Hasil PNG siap disimpan.");
-      },
-      error_callback: (error) => {
-        btnConnectDrive.disabled = false;
-        console.error("Login Google Drive gagal:", error);
-        setDriveSyncStatus(
-          error.message || "Login Google dibatalkan atau gagal.",
-          "error",
-        );
-      },
-    });
-
-    const hasValidToken =
-      driveAccessToken && Date.now() < driveAccessTokenExpiresAt;
-    tokenClient.requestAccessToken({
-      prompt: hasValidToken ? "" : "consent",
-    });
-  } catch (error) {
-    btnConnectDrive.disabled = false;
-    console.error("Tidak dapat menghubungkan Google Drive:", error);
-    setDriveSyncStatus(error.message, "error");
-  }
-}
-
-async function savePreviewToDrive() {
-  if (!driveAccessToken || Date.now() >= driveAccessTokenExpiresAt) {
-    clearDriveConnection();
-    setDriveSyncStatus(
-      "Sesi Drive berakhir. Hubungkan kembali akun Google.",
-      "error",
-    );
-    return;
-  }
-
-  btnSaveToDrive.disabled = true;
-  setDriveSyncStatus("Mengunggah hasil foto ke Google Drive...");
-
-  try {
-    const imageBlob = await new Promise((resolve, reject) => {
-      finalOutputCanvas.toBlob((blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error("Tidak dapat menyiapkan file PNG."));
-      }, "image/png");
-    });
-    const boundary = `raystudio-${Date.now()}-${Math.random()
-      .toString(16)
-      .slice(2)}`;
-    const fileName = `Raystudio-${new Date()
-      .toISOString()
-      .replace(/[:.]/g, "-")}.png`;
-    const metadata = JSON.stringify({ name: fileName, mimeType: "image/png" });
-    const body = new Blob(
-      [
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
-        `--${boundary}\r\nContent-Type: image/png\r\n\r\n`,
-        imageBlob,
-        `\r\n--${boundary}--`,
-      ],
-      { type: `multipart/related; boundary=${boundary}` },
-    );
-    const response = await fetch(
-      "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${driveAccessToken}`,
-          "Content-Type": `multipart/related; boundary=${boundary}`,
-        },
-        body,
-      },
-    );
-
-    if (response.status === 401) {
-      clearDriveConnection();
-      throw new Error("Sesi Drive berakhir. Hubungkan kembali akun Google.");
-    }
-    if (!response.ok) {
-      const details = (await response.text()).slice(0, 240);
-      throw new Error(`Unggahan gagal (${response.status}): ${details}`);
-    }
-
-    const file = await response.json();
-    driveSyncStatus.replaceChildren(
-      document.createTextNode(`Tersimpan di Drive: ${file.name || fileName}`),
-    );
-    if (file.webViewLink) {
-      const link = document.createElement("a");
-      link.href = file.webViewLink;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.textContent = " Buka file";
-      driveSyncStatus.append(link);
-    }
-    driveSyncStatus.dataset.state = "success";
-  } catch (error) {
-    console.error("Gagal menyimpan hasil ke Google Drive:", error);
-    setDriveSyncStatus(error.message, "error");
-  } finally {
-    btnSaveToDrive.disabled = !driveAccessToken;
-  }
-}
-
 // =========================================================
 // EVENT LISTENERS
 // =========================================================
@@ -2717,6 +2504,18 @@ function bindEvents() {
 
   backgroundPatternSelect.addEventListener("change", (e) => {
     state.backgroundPattern = e.target.value;
+    schedulePreviewRender();
+  });
+
+  patternColorInput.addEventListener("input", () => {
+    state.patternColor = patternColorInput.value;
+    syncDecorationColorSwatches();
+    schedulePreviewRender();
+  });
+  document.getElementById("btnResetPatternColor").addEventListener("click", () => {
+    state.patternColor = null;
+    patternColorInput.value = getActiveTheme().accentColor;
+    syncDecorationColorSwatches();
     schedulePreviewRender();
   });
 
@@ -2966,29 +2765,6 @@ function bindEvents() {
       window.clearTimeout(previewRenderTimer);
       previewRenderTimer = null;
     });
-
-  driveClientIdInput.addEventListener("change", () => {
-    const clientId = driveClientIdInput.value.trim();
-    if (clientId) {
-      localStorage.setItem(DRIVE_CLIENT_ID_STORAGE_KEY, clientId);
-    } else {
-      localStorage.removeItem(DRIVE_CLIENT_ID_STORAGE_KEY);
-    }
-
-    if (driveConnectedClientId && clientId !== driveConnectedClientId) {
-      clearDriveConnection();
-      setDriveSyncStatus("Client ID berubah. Hubungkan Drive kembali.");
-    }
-  });
-  driveClientIdInput.addEventListener("focus", () => {
-    if (!isSupportedDriveOrigin()) return;
-    loadGoogleIdentityServices().catch((error) => {
-      console.error("Gagal memuat layanan login Google:", error);
-      setDriveSyncStatus(error.message, "error");
-    });
-  });
-  btnConnectDrive.addEventListener("click", connectGoogleDrive);
-  btnSaveToDrive.addEventListener("click", savePreviewToDrive);
 
   document.getElementById("btnDownloadPNG").addEventListener("click", () => {
     const a = document.createElement("a");

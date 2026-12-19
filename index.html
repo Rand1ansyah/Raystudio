@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Raystudio Photobooth — Mirrorless / APS-C (3:2)</title>
     <link rel="icon" href="raystudio-logo.jpg" type="image/jpeg" />
-    <link rel="stylesheet" href="style.css?v=20261219-10" />
+    <link rel="stylesheet" href="style.css?v=20261219-11" />
   </head>
   <body class="welcome-active">
     <section
@@ -888,6 +888,23 @@
                   <option value="diamonds">Diamond</option>
                 </select>
               </div>
+              <div class="decoration-color-picker">
+                <label for="patternColorInput">Warna Pola:</label>
+                <div class="frame-color-options decoration-color-options">
+                  <label class="frame-color-custom" title="Pilih warna pola">
+                    <input
+                      type="color"
+                      id="patternColorInput"
+                      value="#d97706"
+                      aria-label="Pilih warna pola"
+                    />
+                  </label>
+                  <button type="button" class="btn btn-secondary" id="btnResetPatternColor">
+                    Ikuti Warna Tema
+                  </button>
+                </div>
+                <span class="frame-color-value" id="patternColorValue" aria-live="polite"></span>
+              </div>
               <fieldset class="sticker-picker">
                 <legend>Stickers <span>(pilih lebih dari satu)</span></legend>
                 <div class="sticker-options">
@@ -929,67 +946,6 @@
               🖨️ Cetak Langsung (Print)
             </button>
 
-            <section
-              class="drive-sync-panel"
-              id="driveSyncPanel"
-              aria-labelledby="driveSyncTitle"
-            >
-              <h5 id="driveSyncTitle">Simpan ke Google Drive</h5>
-              <p>
-                Hubungkan Drive untuk mengunggah hasil foto PNG ke folder Drive
-                utama Anda.
-              </p>
-              <div class="form-group">
-                <label for="driveClientId">Google OAuth Client ID:</label>
-                <input
-                  type="text"
-                  id="driveClientId"
-                  autocomplete="off"
-                  placeholder="...apps.googleusercontent.com"
-                />
-                <small>
-                  Aktifkan Google Drive API dan buat OAuth Client ID Web.
-                  Daftarkan
-                  <code>http://localhost:8000</code> sebagai Authorized
-                  JavaScript origin. Jalankan lokal dengan
-                  <code>python3 -m http.server 8000</code>, lalu buka alamat
-                  tersebut.
-                  <a
-                    href="https://console.cloud.google.com/apis/credentials"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Atur kredensial Google
-                  </a>
-                  Akses dibatasi ke file aplikasi; token tidak disimpan.
-                </small>
-              </div>
-              <div class="drive-sync-actions">
-                <button
-                  type="button"
-                  id="btnConnectDrive"
-                  class="btn btn-secondary"
-                >
-                  Hubungkan Drive
-                </button>
-                <button
-                  type="button"
-                  id="btnSaveToDrive"
-                  class="btn btn-primary"
-                  disabled
-                >
-                  Simpan Hasil ke Drive
-                </button>
-              </div>
-              <p
-                id="driveSyncStatus"
-                class="drive-sync-status"
-                role="status"
-                aria-live="polite"
-              >
-                Hubungkan akun Google untuk mengaktifkan penyimpanan Drive.
-              </p>
-            </section>
           </div>
         </div>
       </div>
@@ -997,6 +953,6 @@
 
     <div id="printSheet" aria-hidden="true"></div>
     <script src="supabase-config.js?v=20261219-9"></script>
-    <script src="script.js?v=20261219-9"></script>
+    <script src="script.js?v=20261219-11"></script>
   </body>
 </html>

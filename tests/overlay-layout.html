@@ -88,7 +88,62 @@
       }
       assert(mismatch.includes("Pilih 4 foto"),
         "Jumlah foto yang tidak sesuai harus menghasilkan pesan yang jelas.");
-      result.textContent = "PASS: tata letak PNG, margin, urutan grid, crop, dan jumlah foto.";
+
+      const pattern = app.document.getElementById("backgroundPatternSelect");
+      const color = app.document.getElementById("patternColorInput");
+      pattern.value = "dots";
+      pattern.dispatchEvent(new Event("change", { bubbles: true }));
+      color.value = "#ff0000";
+      color.dispatchEvent(new Event("input", { bubbles: true }));
+      await app.renderFinalPhotobooth();
+      const pixel = (x, y) => [...output.getContext("2d").getImageData(x, y, 1, 1).data];
+      const red = pixel(28, 28);
+      await app.openPreviewModal();
+      color.value = "#0000ff";
+      color.dispatchEvent(new Event("input", { bubbles: true }));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const blue = pixel(28, 28);
+      assert(red[0] > red[2] && blue[2] > blue[0],
+        "Warna pola harus memperbarui pratinjau bingkai biasa.");
+      app.document.getElementById("btnClosePreviewModal").click();
+
+      pattern.value = "none";
+      pattern.dispatchEvent(new Event("change", { bubbles: true }));
+      await app.renderFinalPhotobooth();
+      const noPatternBlue = pixel(28, 28);
+      color.value = "#ff0000";
+      color.dispatchEvent(new Event("input", { bubbles: true }));
+      await app.renderFinalPhotobooth();
+      assert(pixel(28, 28).every((value, index) => value === noPatternBlue[index]),
+        "Warna pola tidak boleh memengaruhi hasil tanpa pola.");
+      pattern.value = "dots";
+      pattern.dispatchEvent(new Event("change", { bubbles: true }));
+      color.value = "#0000ff";
+      color.dispatchEvent(new Event("input", { bubbles: true }));
+
+      app.eval("state.photoCount = 4; state.photos = [null, null, null, null]");
+      theme.overlayDataUrl = "grid-test";
+      await app.renderOverlayPhotobooth(theme, gridImage, gridAreas);
+      const overlayBlue = pixel(84, 84);
+      color.value = "#ff0000";
+      color.dispatchEvent(new Event("input", { bubbles: true }));
+      await app.renderOverlayPhotobooth(theme, gridImage, gridAreas);
+      const overlayRed = pixel(84, 84);
+      assert(overlayRed[0] > overlayBlue[0] && overlayBlue[2] > overlayRed[2],
+        "Warna pola harus diterapkan pada area transparan bingkai PNG.");
+
+      app.document.getElementById("btnResetPatternColor").click();
+      assert(color.value === app.eval("getActiveTheme().accentColor") &&
+        app.eval("state.patternColor") === null,
+        "Reset warna pola harus mengikuti aksen tema.");
+      app.selectTheme(app.eval("DEFAULT_THEMES[1]"));
+      assert(color.value === app.eval("getActiveTheme().accentColor"),
+        "Warna pola harus mengikuti tema baru.");
+      pattern.value = "none";
+      pattern.dispatchEvent(new Event("change", { bubbles: true }));
+      assert(!app.document.getElementById("driveSyncPanel"),
+        "Panel Google Drive harus dihapus.");
+      result.textContent = "PASS: tata letak PNG dan warna pola latar.";
       result.dataset.status = "pass";
     } catch (error) {
       result.textContent = `FAIL: ${error.message}`;
