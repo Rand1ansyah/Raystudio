@@ -60,7 +60,40 @@
       doc.dispatchEvent(new Event("fullscreenchange"));
       assert(modal.parentNode === originalParent, "Pratinjau harus kembali setelah keluar layar penuh.");
       assert(!modal.classList.contains("hidden"), "Pratinjau terbuka harus tetap terlihat saat keluar.");
-      result.textContent = "PASS: navigasi, ambil ulang, slot kosong, hasil otomatis, dan keluar layar penuh.";
+
+      const frame = document.getElementById("app");
+      frame.hidden = false;
+      frame.style.cssText = "position:fixed;left:-2000px;top:0;width:1024px;height:768px;border:0";
+      modal.classList.add("hidden");
+      fullscreen = doc.getElementById("cameraColumn");
+      doc.dispatchEvent(new Event("fullscreenchange"));
+      fullscreen.style.cssText = "position:fixed;inset:0";
+      app.setPhotoCount(3);
+      let slots = [...doc.querySelectorAll(".slot-item")];
+      let first = slots[0].getBoundingClientRect();
+      let second = slots[1].getBoundingClientRect();
+      assert(second.top - first.bottom >= 7, "Foto tidak boleh bertumpuk di layar penuh iPad.");
+      assert(Math.abs(first.width / first.height - 1.5) < 0.02,
+        "Foto harus mempertahankan rasio 3:2.");
+      app.setPhotoCount(8);
+      const grid = doc.querySelector(".slots-grid");
+      const panel = doc.querySelector(".photo-results-panel").getBoundingClientRect();
+      assert(grid.scrollHeight > grid.clientHeight, "Daftar foto panjang harus dapat digulir.");
+      assert(doc.getElementById("btnResetSession").getBoundingClientRect().bottom <= panel.bottom,
+        "Tombol sesi harus tetap berada di dalam panel.");
+
+      for (const [width, height] of [[1024, 768], [1024, 500], [768, 1024]]) {
+        frame.style.width = `${width}px`;
+        frame.style.height = `${height}px`;
+        await new Promise((resolve) => app.requestAnimationFrame(() => app.requestAnimationFrame(resolve)));
+        const wrapper = doc.querySelector(".viewport-wrapper").getBoundingClientRect();
+        const viewport = doc.querySelector(".viewport-3-2").getBoundingClientRect();
+        assert(viewport.width <= wrapper.width + 1 && viewport.height <= wrapper.height + 1,
+          "Tampilan kamera tidak boleh terpotong di layar penuh.");
+        assert(viewport.width >= Math.min(wrapper.width - 2, (wrapper.height - 2) * 1.5) - 5,
+          "Tampilan kamera harus memanfaatkan ruang yang tersedia.");
+      }
+      result.textContent = "PASS: navigasi, hasil otomatis, dan tata letak foto layar penuh.";
       result.dataset.status = "pass";
     } catch (error) {
       result.textContent = `FAIL: ${error.message}`;
