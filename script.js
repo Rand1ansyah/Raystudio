@@ -219,7 +219,7 @@ function getCameraErrorMessage(error) {
       return "Izin kamera ditolak. Izinkan akses kamera untuk situs ini di Safari dan Setelan iPad, lalu tekan Muat Ulang Kamera.";
     case "NotFoundError":
     case "DevicesNotFoundError":
-      return "Safari tidak menemukan input video. Untuk Sony ZV-E10M2, aktifkan USB Streaming/UVC atau gunakan kartu capture HDMI UVC. Creators' App dan Wi-Fi kamera tidak mengirim stream langsung ke browser.";
+      return "Safari tidak menemukan input video. Kamera harus terdeteksi oleh iPad sebagai UVC/USB webcam. Jika memakai HDMI, gunakan kartu capture USB UVC; kabel USB atau Wi-Fi saja belum tentu menyediakan video untuk browser.";
     case "NotReadableError":
     case "TrackStartError":
       return "Kamera terdeteksi tetapi tidak dapat dibuka. Tutup aplikasi lain yang memakai kamera, lalu periksa sambungan dan daya adaptor USB.";
@@ -271,13 +271,7 @@ async function initCameraSystem() {
     const selectedDevice = videoDevices.find(
       (device) => device.deviceId === preferredDeviceId,
     );
-    const externalDevice = videoDevices.find((device) =>
-      /(sony|zv-e10|elgato|cam link|capture|uvc)/i.test(device.label || ""),
-    );
-    const deviceId =
-      selectedDevice?.deviceId ||
-      externalDevice?.deviceId ||
-      videoDevices[0].deviceId;
+    const deviceId = selectedDevice?.deviceId || videoDevices[0].deviceId;
     cameraSelect.value = deviceId;
     await startCamera(deviceId);
   } catch (err) {
@@ -331,8 +325,8 @@ async function startCamera(deviceId) {
     const constraints = {
       video: {
         deviceId: deviceId ? { exact: deviceId } : undefined,
-          width: { ideal: 1920, min: 1280 },
-          height: { ideal: 1280, min: 720 },
+        width: { ideal: 1920 },
+        height: { ideal: 1280 },
       },
       audio: false,
     };
